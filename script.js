@@ -24,6 +24,7 @@
  for(const k of ["experience","education","projects","licenses","certifications","awards","research","references"]) out[k]=list(data[k]);
  out.sectionOrder=[...new Set([...(Array.isArray(data.sectionOrder)?data.sectionOrder.filter(k=>sectionKeys.includes(k)):[]),...sectionKeys])]; out.hiddenSections=Array.isArray(data.hiddenSections)?data.hiddenSections.filter(k=>sectionKeys.includes(k)):[];
  const layout=obj(data.layout);out.layout={size:layout.size==="Letter"?"Letter":"A4",margin:[0.5,0.7,1].includes(Number(layout.margin))?Number(layout.margin):0.7,font:[10,11,12].includes(Number(layout.font))?Number(layout.font):11,numbers:layout.numbers===true,template:["classic","modern","executive","academic"].includes(layout.template)?layout.template:"classic"};
+ out.customSections=Array.isArray(data.customSections)?data.customSections.filter(x=>x&&typeof x.title==="string").map(x=>({title:str(x.title).slice(0,80),hidden:x.hidden===true,items:list(x.items)})):[];
  return out;
  }
  function safeUrl(v){try{const u=new URL(v);return ["http:","https:"].includes(u.protocol)?escapeHtml(u.href):"#";}catch{return "#";}}
@@ -471,8 +472,8 @@
           const entries=Array.from(bullets.children);bullets.replaceChildren();let list=bullets;
           for(const li of entries){
             list.append(li);
-            if(!fits()&&list.children.length>1){
-              li.remove();newPage();newShell();
+            if(!fits()&&(list.children.length>1||inner.children.length>1)){
+              li.remove();if(!list.children.length)list.remove();newPage();newShell();
               const continuation=document.createElement("div");continuation.className="r-item";
               list=document.createElement("ul");list.className="r-bullets";continuation.append(list);shell.append(continuation);list.append(li);
             }
@@ -1023,7 +1024,7 @@ function update(){
       wrap.appendChild(sec);
     }
 
-    const sections=Array.from(wrap.querySelectorAll(":scope > .r-section"));const byKey=new Map();for(const sec of sections){const title=sec.querySelector("h3")?.textContent;const key=Object.keys(sectionNames).find(k=>k!=="others"&&sectionNames[k]===title)||"others";byKey.set(key,sec);sec.remove();}for(const k of state.sectionOrder){if(!state.hiddenSections.includes(k)&&byKey.has(k))wrap.append(byKey.get(k));}
+    const sections=Array.from(wrap.querySelectorAll(":scope > .r-section"));const byKey=new Map();for(const sec of sections){const title=sec.querySelector("h3")?.textContent;const key=Object.keys(sectionNames).find(k=>k!=="others"&&sectionNames[k]===title)||"others";byKey.set(key,sec);sec.remove();}for(const k of state.sectionOrder){if(!state.hiddenSections.includes(k)&&byKey.has(k))wrap.append(byKey.get(k));}for(const custom of state.customSections||[]){if(custom.hidden||!custom.items.some(x=>x.heading||x.description))continue;const sec=makeSection(custom.title);for(const item of custom.items){if(item.heading||item.description)appendItem(sec,esc(item.heading),"",esc(item.description),[]);}wrap.append(sec);}
     return wrap;
   };
 
@@ -1130,6 +1131,14 @@ function update(){
   $("#runChecker").onclick=runChecker;
   $("#checkerDone").onclick=()=>$("#checkerDialog").close();
 
+
+
+  function plusButton(label){const b=document.createElement("button");b.type="button";b.className="icon-add";b.setAttribute("aria-label",label);b.title=label;b.innerHTML='<svg class="add-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';return b;}
+  function renderCustom(){document.querySelectorAll(".custom-section").forEach(x=>x.remove());for(const [index,sec] of state.customSections.entries()){const card=document.createElement("section");card.className="section custom-section";const head=document.createElement("h2");head.textContent=sec.title;const add=plusButton("Add item to "+sec.title);add.onclick=()=>{sec.items.push({heading:"",description:""});renderCustom();update();document.querySelectorAll(".custom-section")[index]?.querySelector(".item:last-of-type input")?.focus();};head.append(add);card.append(head);const title=document.createElement("input");title.value=sec.title;title.setAttribute("aria-label","Custom section name");title.oninput=()=>{sec.title=title.value;head.firstChild.textContent=sec.title;update();};card.append(title);for(const [i,item] of sec.items.entries()){const row=document.createElement("div");row.className="item";const a=document.createElement("input");a.placeholder="Heading";a.setAttribute("aria-label","Item heading");a.value=item.heading||"";a.oninput=()=>{item.heading=a.value;update();};const b=document.createElement("textarea");b.placeholder="Description";b.setAttribute("aria-label","Item description");b.value=item.description||"";b.oninput=()=>{item.description=b.value;update();};const del=document.createElement("button");del.textContent="Remove item";del.className="danger";del.onclick=()=>ask("Remove item?","This removes the custom entry.",()=>{sec.items.splice(i,1);renderCustom();update();});row.append(a,b,del);card.append(row);}const controls=document.createElement("div");controls.className="btns";const hide=document.createElement("button");hide.textContent=sec.hidden?"Show in resume":"Hide from resume";hide.onclick=()=>{sec.hidden=!sec.hidden;renderCustom();update();};const del=document.createElement("button");del.className="danger";del.textContent="Remove section";del.onclick=()=>ask("Remove section?","This deletes the custom section and its entries.",()=>{state.customSections.splice(index,1);renderCustom();update();});controls.append(hide,del);card.append(controls);$("#editor").append(card);}}
+  $("#addCustom").onclick=()=>{$("#customTitle").value="";$("#customDialog").showModal();$("#customTitle").focus();};
+  $("#customCancel").onclick=()=>$("#customDialog").close();
+  $("#customSave").onclick=()=>{const title=$("#customTitle").value.trim();if(!title){$("#customTitle").focus();return;}state.customSections.push({title,hidden:false,items:[]});$("#customDialog").close();renderCustom();update();document.querySelector(".custom-section:last-child")?.scrollIntoView({block:"start"});};
+  const previousBoot=boot;boot=function(){previousBoot();renderCustom();};renderCustom();
 
   $("#quickPrint").onclick=printResume;
   $("#backupAll").onclick=()=>{save();const data={format:"vitae-backup",version:1,profiles,master};const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download="vitae-backup-"+new Date().toISOString().slice(0,10)+".json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};

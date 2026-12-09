@@ -1,4 +1,4 @@
-# Vitae v2.8
+# Vitae v2.9
 
 Local-only resume builder. Create, customize and print. No account, Firebase or paid API.
 
@@ -7,3 +7,5 @@ Publish repository root from main using GitHub Pages. Open over HTTPS. Use the h
 
 ## Release checks pending
 Actual iOS/Android standalone, desktop, offline cold launch, migration, backup restoration and print pagination require device testing. Existing SVG icon retained; raster icons pending. Native browser date/select controls and inline resume editing retained intentionally.
+
+Custom sections are stored per resume and included in JSON backups; they print after standard sections. Long indivisible entries may require shortening or smaller font. Device print testing pending.
