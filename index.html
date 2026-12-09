@@ -20,7 +20,7 @@
         <span class="dot" aria-hidden="true"></span>
         Vitae
       </div>
-      <div class="header-actions"><small>v2.0</small><button id="refreshApp" aria-label="Refresh app">↻</button><button id="menuOpen" aria-label="Open menu" aria-expanded="false">☰</button></div>
+      <div class="header-actions"><small>v2.1</small><button id="refreshApp" aria-label="Refresh app">↻</button><button id="menuOpen" aria-label="Open menu" aria-expanded="false">☰</button></div>
     </div>
     <div id="shade" hidden></div><aside id="menu" hidden aria-label="Navigation"><h2>Vitae</h2><button data-view="editor" aria-current="page">Resume editor</button><button data-view="preview">Preview</button><hr><div class="btns">
         <button id="btnExport" class="quiet">Export JSON</button>
@@ -33,7 +33,7 @@
       </div><button id="installApp">Install app</button></aside>
     <div class="grid">
       <!-- Editor -->
-      <div class="editor" id="editor">
+      <div class="editor" id="editor"><div class="section editor-tools"><h2>Resume sections</h2><div id="sectionControls"></div><button id="sectionSettings" type="button">Arrange sections</button></div>
 
         <!-- Contact -->
         <div class="section" id="sec-contact">
@@ -66,7 +66,7 @@
             <div>
               <label for="link1">Website / LinkedIn</label>
               <input type="url" id="link1" placeholder="https://…" />
-              <div class="hint">Add one main link for now (you can list more in Summary/Projects).</div>
+              <div id="extraLinks"></div><button id="addLink" type="button">+ Add link</button>
             </div>
           </div>
         </div>
@@ -192,7 +192,7 @@
     </div>
   </div>
 
-<dialog id="appDialog"><h2 id="dialogTitle"></h2><p id="dialogText"></p><div class="btns"><button id="dialogCancel">Cancel</button><button id="dialogOK" class="primary">OK</button></div></dialog><div id="toast" role="status" aria-live="polite"></div>
+<dialog id="sectionDialog"><h2>Arrange sections</h2><p>Hide sections from the resume without deleting their contents.</p><div id="arrangeList"></div><button id="closeArrange" class="primary">Done</button></dialog><dialog id="appDialog"><h2 id="dialogTitle"></h2><p id="dialogText"></p><div class="btns"><button id="dialogCancel">Cancel</button><button id="dialogOK" class="primary">OK</button></div></dialog><div id="toast" role="status" aria-live="polite"></div>
 <script src="script.js?v=2.0"></script>
 </body>
 </html>

@@ -13,6 +13,7 @@
     projects: []
   };
 
+  const sectionKeys=["summary","skills","experience","education","projects","licenses","certifications","awards","research","others","references"];
   function normalize(data){
  if(!data || typeof data!=="object" || Array.isArray(data)) throw new Error("Invalid resume");
  const str=v=>typeof v==="string"?v:"";
@@ -21,6 +22,7 @@
  const contact=obj(data.contact), others=obj(data.others);
  const out={version:1,contact:{fullName:str(contact.fullName),title:str(contact.title),email:str(contact.email),phone:str(contact.phone),location:str(contact.location),links:list(contact.links)},summary:str(data.summary),skills:Array.isArray(data.skills)?data.skills.filter(x=>typeof x==="string"):[],others:{sectionTitle:str(others.sectionTitle)||"Others",items:list(others.items)}};
  for(const k of ["experience","education","projects","licenses","certifications","awards","research","references"]) out[k]=list(data[k]);
+ out.sectionOrder=[...new Set([...(Array.isArray(data.sectionOrder)?data.sectionOrder.filter(k=>sectionKeys.includes(k)):[]),...sectionKeys])]; out.hiddenSections=Array.isArray(data.hiddenSections)?data.hiddenSections.filter(k=>sectionKeys.includes(k)):[];
  return out;
  }
  function safeUrl(v){try{const u=new URL(v);return ["http:","https:"].includes(u.protocol)?escapeHtml(u.href):"#";}catch{return "#";}}
@@ -55,6 +57,13 @@
       .replaceAll("'","&#39;");
   }
 
+
+  function formatMonth(v){if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(v||""))return v||"";const [y,m]=v.split("-");return new Date(Number(y),Number(m)-1,1).toLocaleDateString("en-US",{month:"short",year:"numeric"});}
+  function renderLinks(){const host=$("#extraLinks");host.replaceChildren();state.contact.links.slice(1).forEach((link,i)=>{const row=document.createElement("div");row.className="link-row";const label=document.createElement("input"),url=document.createElement("input"),del=document.createElement("button");label.placeholder="Link label (optional)";label.setAttribute("aria-label","Link label");label.value=link.label||"";url.type="url";url.placeholder="https://";url.setAttribute("aria-label","Additional link URL");url.value=link.url||"";label.oninput=()=>{link.label=label.value;update();};url.oninput=()=>{link.url=url.value;update();};del.textContent="Remove link";del.onclick=()=>{state.contact.links.splice(i+1,1);renderLinks();update();};row.append(label,url,del);host.append(row);});}
+  const sectionNames={summary:"Summary",skills:"Skills",experience:"Experience",education:"Education",projects:"Projects",licenses:"Licenses",certifications:"Certifications",awards:"Awards",research:"Published Research",others:"Others",references:"References"};
+  function arrangeEditor(){const editor=$("#editor"),host=$("#sectionControls");host.replaceChildren();for(const k of ["contact",...state.sectionOrder]){const sec=$("#sec-"+k);if(!sec)continue;editor.append(sec);const b=document.createElement("button");b.textContent=k==="contact"?"Contact":sectionNames[k];b.onclick=()=>{sec.classList.remove("collapsed");sec.scrollIntoView({behavior:"smooth",block:"start"});};host.append(b);if(!sec.dataset.ready){sec.dataset.ready="1";const title=sec.querySelector("h2");const toggle=document.createElement("button");toggle.className="section-toggle";toggle.textContent="−";toggle.setAttribute("aria-label","Collapse or expand section");toggle.onclick=()=>{const closed=sec.classList.toggle("collapsed");toggle.textContent=closed?"+":"−";toggle.setAttribute("aria-expanded",String(!closed));};title.append(toggle);}}}
+  function renderArrange(){const host=$("#arrangeList");host.replaceChildren();state.sectionOrder.forEach((k,i)=>{const row=document.createElement("div");row.className="arrange-row";const label=document.createElement("label"),check=document.createElement("input");check.type="checkbox";check.checked=!state.hiddenSections.includes(k);label.append(check,sectionNames[k]);check.onchange=()=>{state.hiddenSections=state.hiddenSections.filter(x=>x!==k);if(!check.checked)state.hiddenSections.push(k);update();};row.append(label);for(const delta of [-1,1]){const b=document.createElement("button");b.textContent=delta<0?"↑":"↓";b.setAttribute("aria-label",(delta<0?"Move up ":"Move down ")+sectionNames[k]);b.disabled=i+delta<0||i+delta>=state.sectionOrder.length;b.onclick=()=>{move(state.sectionOrder,i,i+delta);arrangeEditor();renderArrange();update();};row.append(b);}host.append(row);});}
+
   // ------- Bind simple fields -------
   function initFields(){
     $("#fullName").value = state.contact.fullName || "";
@@ -65,15 +74,16 @@
     $("#link1").value    = (state.contact.links?.[0]?.url) || "";
     $("#summary").value  = state.summary || "";
     $("#skills").value   = state.skills.join(", ");
+    renderLinks();
 
     $("#fullName").oninput = e => { state.contact.fullName = e.target.value; update(); };
-    $("#title").addEventListener("input",    e => { state.contact.title    = e.target.value; update(); });
-    $("#email").addEventListener("input",    e => { state.contact.email    = e.target.value; update(); });
-    $("#phone").addEventListener("input",    e => { state.contact.phone    = e.target.value; update(); });
+    $("#title").oninput = e => { state.contact.title    = e.target.value; update(); };
+    $("#email").oninput = e => { state.contact.email    = e.target.value; update(); };
+    $("#phone").oninput = e => { state.contact.phone    = e.target.value; update(); };
     $("#location").oninput = e => { state.contact.location = e.target.value; update(); };
-    $("#link1").addEventListener("input",    e => { state.contact.links = [{label:"", url:e.target.value}]; update(); });
-    $("#summary").addEventListener("input",  e => { state.summary = e.target.value; update(); });
-    $("#skills").addEventListener("input",   e => { state.skills  = splitSkills(e.target.value); update(); });
+    $("#link1").oninput = e => { state.contact.links[0] = {...state.contact.links[0],url:e.target.value}; update(); };
+    $("#summary").oninput = e => { state.summary = e.target.value; update(); };
+    $("#skills").oninput = e => { state.skills  = splitSkills(e.target.value); update(); };
   }
 
   // ------- Helpers for repeatable lists -------
@@ -149,6 +159,15 @@
         </div>
       `;
       const inputs = node.querySelectorAll("input");
+      for(const [input,key] of [[inputs[3],"start"],[inputs[4],"end"]]){
+        const raw=exp[key]||"";
+        const picker=document.createElement("input");picker.type="month";picker.setAttribute("aria-label",key==="start"?"Start month":"End month");
+        const parsed=/^\d{4}-\d{2}$/.test(raw)?raw:"";
+        picker.value=parsed;picker.addEventListener("change",()=>{input.value=picker.value;exp[key]=picker.value;update();});
+        input.after(picker);input.placeholder="Or enter date manually";
+        input.addEventListener("input",()=>{picker.value=/^\d{4}-\d{2}$/.test(input.value)?input.value:"";});
+        if(key==="end"){const label=document.createElement("label"),check=document.createElement("input");check.type="checkbox";check.checked=/^present$/i.test(raw);label.append(check," Current role");picker.after(label);check.onchange=()=>{input.value=check.checked?"Present":"";picker.value="";exp.end=input.value;update();};input.addEventListener("input",()=>{check.checked=/^present$/i.test(input.value);});}
+      }
       inputs[0].addEventListener("input", e => { exp.role = e.target.value; update(); });
       inputs[1].addEventListener("input", e => { exp.company = e.target.value; update(); });
       inputs[2].addEventListener("input", e => { exp.location = e.target.value; update(); });
@@ -311,8 +330,7 @@
   // ------- Build resume HTML (single flow of sections) -------
   function buildResumeHtml(){
     const c = state.contact || {};
-    const link = (c.links && c.links[0] && c.links[0].url)
-      ? `<span> • <a href="${safeUrl(c.links[0].url)}">${escapeHtml(c.links[0].url)}</a></span>` : "";
+    const link = (c.links||[]).filter(x=>x.url).map(x=>`<span> • <a href="${safeUrl(x.url)}">${escapeHtml(x.label||x.url)}</a></span>`).join("");
 
     const summary = sanitize(state.summary);
     const skills  = state.skills || [];
@@ -351,7 +369,7 @@
           ${exp.map(e => `
             <div class="r-item">
               <div class="r-role">${escapeHtml(e.role || "")} — ${escapeHtml(e.company || "")}</div>
-              <div class="r-meta">${escapeHtml(e.location || "")}${(e.location && (e.start||e.end)) ? " • " : ""}${escapeHtml((e.start||"") + (e.end? " – " + e.end : ""))}</div>
+              <div class="r-meta">${escapeHtml(e.location || "")}${(e.location && (e.start||e.end)) ? " • " : ""}${escapeHtml(formatMonth(e.start) + (e.end? " – " + formatMonth(e.end) : ""))}</div>
               ${Array.isArray(e.bullets) && e.bullets.length ? `
                 <ul class="r-bullets">
                   ${e.bullets.filter(Boolean).map(b=>`<li>${escapeHtml(b)}</li>`).join("")}
@@ -1077,6 +1095,7 @@ function update(){
       wrap.appendChild(sec);
     }
 
+    const sections=Array.from(wrap.querySelectorAll(":scope > .r-section"));const byKey=new Map();for(const sec of sections){const title=sec.querySelector("h3")?.textContent;const key=Object.keys(sectionNames).find(k=>k!=="others"&&sectionNames[k]===title)||"others";byKey.set(key,sec);sec.remove();}for(const k of state.sectionOrder){if(!state.hiddenSections.includes(k)&&byKey.has(k))wrap.append(byKey.get(k));}
     return wrap;
   };
 
@@ -1090,6 +1109,7 @@ function update(){
     renderResearch();
     renderOthers();
     renderReferences();
+    arrangeEditor();
     paginateIntoPages();
   };
 
@@ -1103,6 +1123,10 @@ function update(){
   wireOptionalButtons();
 
   paginateIntoPages();
+  arrangeEditor();
+  $("#sectionSettings").onclick=()=>{renderArrange();$("#sectionDialog").showModal();};
+  $("#closeArrange").onclick=()=>$("#sectionDialog").close();
+  $("#addLink").onclick=()=>{if(!state.contact.links.length)state.contact.links.push({label:"",url:$("#link1").value});state.contact.links.push({label:"",url:""});renderLinks();update();};
   window.addEventListener("pagehide",save);
   document.addEventListener("visibilitychange",()=>{if(document.hidden)save();});
   document.getElementById("refreshApp").onclick=()=>{save();location.reload();};
