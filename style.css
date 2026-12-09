@@ -284,3 +284,5 @@ body{background:var(--bg);color:var(--ink)}.shell{padding:0 12px 30px}.topbar{ma
 .sample-modern strong,.sample-modern span{color:#145b59}.sample-executive strong,.sample-academic{font-family:Georgia,serif}.sample-executive span{border-top:1px solid #555;border-bottom:0}
 #templatesDone{width:100%}.preview-tools{flex-wrap:wrap}
 @media print{#templatesDialog{display:none!important}.page-inner{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+
+#checkerDialog{width:min(480px,92vw)}#jobDescription{width:100%;font-size:16px;resize:vertical}#runChecker,#checkerDone{width:100%;margin-top:8px}#checkerResults{max-height:46dvh;overflow:auto;margin-top:12px}.checker-row{padding:8px 0;border-bottom:1px solid #dce3e5}.checker-row strong,.checker-row small{display:block}.checker-row small,.checker-meta{font-size:12px;color:var(--muted)}.checker-total{font-size:16px;font-weight:650}.keyword-group{margin:8px 0}.keyword-group>div{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}.keyword-group span{font-size:12px;padding:4px 8px;border-radius:12px;background:#edf2f2;color:#234747}@media print{#checkerDialog{display:none!important}}

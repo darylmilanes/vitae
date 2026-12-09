@@ -1094,6 +1094,42 @@ function update(){
   $("#templatesMenu").onclick=()=>{$("#menu").hidden=true;$("#shade").hidden=true;$("#menuOpen").setAttribute("aria-expanded","false");openTemplates();};
   $("#templatesDone").onclick=()=>$("#templatesDialog").close();
 
+
+  const actionWords=new Set("achieved administered analyzed analysed assessed automated built collaborated completed conducted coordinated created delivered designed developed directed enhanced established evaluated executed facilitated generated implemented improved increased introduced launched led maintained managed mentored monitored negotiated operated optimized optimised organized organised oversaw performed planned prepared processed produced provided reduced resolved reviewed saved streamlined supported supervised trained transformed validated verified wrote".split(" "));
+  const stopWords=new Set("about above across after again also among and are because been before being below both but can could does doing each employer for from further had has have having here how into its job may more most must not now our out over per role should some such than that the their them then there these they this those through under until upon use using very was were what when where which while who will with would you your years year required preferred ability responsibilities qualifications candidate candidates work working experience including related relevant strong excellent skills knowledge team company position".split(" "));
+  function checkerTokens(text){return (String(text).toLowerCase().match(/[a-z][a-z0-9+#.-]*/g)||[]).map(x=>x.replace(/[.-]+$/,"")).filter(x=>x.length>=3&&!stopWords.has(x));}
+  function runChecker(){
+    const host=$("#checkerResults");host.replaceChildren();
+    const content=buildResumeHtml(),resume=content.textContent||"",visible=k=>!state.hiddenSections.includes(k),contact=state.contact;
+    const bullets=Array.from(content.querySelectorAll(".r-bullets li")).map(x=>x.textContent.trim()).filter(Boolean);
+    const actionCount=bullets.filter(x=>actionWords.has((x.match(/^[a-z]+/i)||[""])[0].toLowerCase())).length;
+    const measured=bullets.filter(x=>/\d+(?:[.,]\d+)?\s*(?:%|percent|hours?|days?|weeks?|months?|years?|customers?|clients?|users?|employees?|projects?|transactions?|reports?|accounts?|students?|items?|million|billion|k\b)|[$₱€£]\s*\d|\b\d+\s+(?:to|–|-)\s*\d+/i.test(x)).length;
+    const checks=[
+      ["Name",!!contact.fullName.trim(),"Add your full name."],
+      ["Contact details",/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.email)||contact.phone.replace(/\D/g,"").length>=7,"Add a valid email or reachable phone number."],
+      ["Professional title",!!contact.title.trim(),"Add a title relevant to the target role."],
+      ["Summary",visible("summary")&&state.summary.trim().length>=40,"Consider a concise, tailored summary if appropriate."],
+      ["Skills",visible("skills")&&state.skills.filter(x=>x.trim()).length>=3,"Include relevant skills you can demonstrate."],
+      ["Experience or projects",visible("experience")&&state.experience.some(x=>x.role&&x.company)||visible("projects")&&state.projects.some(x=>x.name),"Include relevant work, volunteer experience or projects."],
+      ["Education",visible("education")&&state.education.some(x=>x.degree&&x.school),"Include education or training when relevant."],
+      ["Experience dates",!visible("experience")||!state.experience.length||state.experience.every(x=>x.start&&x.end),"Complete employment dates or use Present for a current role."],
+      ["Action verbs",bullets.length>0&&actionCount/bullets.length>=0.5,"Start achievement bullets with specific action verbs where natural."],
+      ["Measurable outcomes",measured>0,"Where accurate, quantify scope, results or improvements. Never invent numbers."]
+    ];
+    function heading(t){const el=document.createElement("h3");el.textContent=t;host.append(el);}
+    function line(t,cls){const el=document.createElement("p");el.className=cls||"";el.textContent=t;host.append(el);}
+    heading("Resume review");line(checks.filter(x=>x[1]).length+" of "+checks.length+" guidance checks met","checker-total");
+    line(bullets.length+" bullets · "+actionCount+" start with recognized action verbs · "+measured+" contain recognized measurable indicators","checker-meta");
+    for(const [name,ok,tip] of checks){const row=document.createElement("div");row.className="checker-row";const title=document.createElement("strong");title.textContent=(ok?"✓ ":"○ ")+name;row.append(title);if(!ok){const desc=document.createElement("small");desc.textContent=tip;row.append(desc);}host.append(row);}
+    const job=$("#jobDescription").value.trim();if(job){heading("Job description keyword overlap");const freq=new Map();for(const word of checkerTokens(job))freq.set(word,(freq.get(word)||0)+1);const terms=[...freq.keys()].sort((a,b)=>freq.get(b)-freq.get(a)).slice(0,30),present=new Set(checkerTokens(resume)),matched=terms.filter(x=>present.has(x)),missing=terms.filter(x=>!present.has(x));if(!terms.length){line("Not enough keywords to compare.");}else{line(matched.length+" of "+terms.length+" extracted terms found ("+Math.round(matched.length/terms.length*100)+"%)","checker-total");for(const [label,words] of [["Found",matched],["Not found",missing]]){const group=document.createElement("div");group.className="keyword-group";const title=document.createElement("strong");title.textContent=label;group.append(title);const tags=document.createElement("div");for(const word of words){const tag=document.createElement("span");tag.textContent=word;tags.append(tag);}if(!words.length)tags.textContent="None";group.append(tags);host.append(group);}line("Review missing terms for relevance. Include only skills and experience you actually possess. Exact word matching may miss synonyms and phrases.","checker-meta");}}
+    line("These checks are general heuristics, not a hiring prediction. Some sections may be unnecessary for your role.","checker-meta");
+  }
+  function openChecker(){ $("#checkerResults").replaceChildren();$("#checkerDialog").showModal();runChecker();}
+  $("#checkerOpen").onclick=openChecker;
+  $("#checkerMenu").onclick=()=>{$("#menu").hidden=true;$("#shade").hidden=true;$("#menuOpen").setAttribute("aria-expanded","false");openChecker();};
+  $("#runChecker").onclick=runChecker;
+  $("#checkerDone").onclick=()=>$("#checkerDialog").close();
+
   window.addEventListener("pagehide",save);
   document.addEventListener("visibilitychange",()=>{if(document.hidden)save();});
   document.getElementById("refreshApp").onclick=()=>{save();location.reload();};
