@@ -23,6 +23,7 @@
  const out={version:1,contact:{fullName:str(contact.fullName),title:str(contact.title),email:str(contact.email),phone:str(contact.phone),location:str(contact.location),links:list(contact.links)},summary:str(data.summary),skills:Array.isArray(data.skills)?data.skills.filter(x=>typeof x==="string"):[],others:{sectionTitle:str(others.sectionTitle)||"Others",items:list(others.items)}};
  for(const k of ["experience","education","projects","licenses","certifications","awards","research","references"]) out[k]=list(data[k]);
  out.sectionOrder=[...new Set([...(Array.isArray(data.sectionOrder)?data.sectionOrder.filter(k=>sectionKeys.includes(k)):[]),...sectionKeys])]; out.hiddenSections=Array.isArray(data.hiddenSections)?data.hiddenSections.filter(k=>sectionKeys.includes(k)):[];
+ const layout=obj(data.layout);out.layout={size:layout.size==="Letter"?"Letter":"A4",margin:[0.5,0.7,1].includes(Number(layout.margin))?Number(layout.margin):0.7,font:[10,11,12].includes(Number(layout.font))?Number(layout.font):11,numbers:layout.numbers===true};
  return out;
  }
  function safeUrl(v){try{const u=new URL(v);return ["http:","https:"].includes(u.protocol)?escapeHtml(u.href):"#";}catch{return "#";}}
@@ -412,155 +413,73 @@
   }
 
   // ------- Pagination helpers -------
-  function makeEmptyPage(){
-    const page = document.createElement("div");
-    page.className = "page";
-    const inner = document.createElement("div");
-    inner.className = "page-inner";
-    page.appendChild(inner);
-    return page;
+  function applyLayout(){
+    const l=state.layout,root=document.documentElement;
+    root.style.setProperty("--page-w",l.size==="A4"?"210mm":"8.5in");
+    root.style.setProperty("--page-h",l.size==="A4"?"297mm":"11in");
+    root.style.setProperty("--paper-margin",l.margin+"in");
+    root.style.setProperty("--paper-font",l.font+"pt");
+    let style=document.getElementById("dynamicPrint");if(!style){style=document.createElement("style");style.id="dynamicPrint";document.head.append(style);}
+    style.textContent="@page { size: "+l.size+"; margin: 0; }";
   }
-
-  // ------- Preview pagination with header+first-item lock -------
+  function makeEmptyPage(){
+    const frame=document.createElement("div");frame.className="paper-frame";
+    const page=document.createElement("div");page.className="page";
+    const inner=document.createElement("div");inner.className="page-inner";
+    page.append(inner);frame.append(page);return frame;
+  }
   function paginateIntoPages(){
-    const stack = $("#pageStack");
-    stack.innerHTML = "";
-
-    // counter UI inside the preview panel
-    const panel = document.querySelector(".preview-panel");
-    let counter = panel.querySelector(".preview-counter");
-    if(!counter){
-      counter = document.createElement("div");
-      counter.className = "preview-counter";
-      panel.prepend(counter);
+    applyLayout();
+    const stack=$("#pageStack"),panel=$(".preview-panel");stack.replaceChildren();
+    let counter=panel.querySelector(".preview-counter");if(!counter){counter=document.createElement("div");counter.className="preview-counter";panel.prepend(counter);}
+    let inner;
+    function newPage(){const frame=makeEmptyPage();stack.append(frame);inner=frame.querySelector(".page-inner");}
+    function fits(){return inner.scrollHeight<=inner.clientHeight+1;}
+    function appendBlock(block){inner.append(block);if(!fits()&&inner.children.length>1){block.remove();newPage();inner.append(block);} }
+    newPage();
+    const content=buildResumeHtml();
+    for(const sec of Array.from(content.children)){
+      if(!sec.classList.contains("r-section")){appendBlock(sec.cloneNode(true));continue;}
+      const heading=sec.querySelector(":scope > h3");
+      const items=Array.from(sec.children).filter(x=>x!==heading);
+      let shell;
+      function newShell(){shell=sec.cloneNode(false);if(heading)shell.append(heading.cloneNode(true));inner.append(shell);}
+      newShell();
+      for(const original of items){
+        const item=original.cloneNode(true);shell.append(item);
+        if(fits())continue;
+        item.remove();
+        if(shell.children.length>(heading?1:0)||inner.children.length>1){
+          if(shell.children.length===(heading?1:0))shell.remove();
+          newPage();newShell();
+        }
+        shell.append(item);
+        if(fits())continue;
+        // Split oversized entries at bullet boundaries; keep the role and metadata together.
+        const bullets=item.querySelector(".r-bullets");
+        if(bullets&&bullets.children.length>1){
+          const entries=Array.from(bullets.children);bullets.replaceChildren();let list=bullets;
+          for(const li of entries){
+            list.append(li);
+            if(!fits()&&list.children.length>1){
+              li.remove();newPage();newShell();
+              const continuation=document.createElement("div");continuation.className="r-item";
+              list=document.createElement("ul");list.className="r-bullets";continuation.append(list);shell.append(continuation);list.append(li);
+            }
+          }
+        }
+      }
     }
-
-    let currentPage = makeEmptyPage();
-    stack.appendChild(currentPage);
-    let pageInner = currentPage.querySelector(".page-inner");
-
-    const content = buildResumeHtml();
-    const blocks = Array.from(content.children); // header + each .r-section
-
-    // helper to test-fit a fragment; reverts if it doesn't fit
-    function tryAppend(fragment){
-      pageInner.appendChild(fragment);
-      const fits = pageInner.scrollHeight <= pageInner.clientHeight;
-      if(!fits){
-        pageInner.removeChild(fragment);
-      }
-      return fits;
-    }
-
-    // place non-section (top header) normally
-    if(blocks.length && !blocks[0].classList.contains("r-section")){
-      const header = blocks[0].cloneNode(true);
-      if(!tryAppend(header)){
-        currentPage = makeEmptyPage();
-        stack.appendChild(currentPage);
-        pageInner = currentPage.querySelector(".page-inner");
-        pageInner.appendChild(header);
-      }
-      blocks.shift();
-    }
-
-    // stream sections with keep-with-next (title + first child)
-    blocks.forEach(sec => {
-      if(!sec.classList.contains("r-section")){
-        // just in case there are any stray blocks
-        const node = sec.cloneNode(true);
-        if(!tryAppend(node)){
-          currentPage = makeEmptyPage();
-          stack.appendChild(currentPage);
-          pageInner = currentPage.querySelector(".page-inner");
-          pageInner.appendChild(node);
-        }
-        return;
-      }
-
-      const title = sec.querySelector(":scope > h3");
-      const bodyKids = Array.from(sec.children).filter(el => el !== title);
-
-      // Build a fresh shell with title
-      let shell = sec.cloneNode(false);
-      if(title) shell.appendChild(title.cloneNode(true));
-
-      // If there is a first child, build a fragment containing title + first child as a unit
-      if(bodyKids.length){
-        const first = bodyKids[0].cloneNode(true);
-        const pair = sec.cloneNode(false);
-        if(title) pair.appendChild(title.cloneNode(true));
-        pair.appendChild(first);
-
-        // Try to place header+first together; if it doesn't fit, start a new page then place them
-        if(!tryAppend(pair)){
-          currentPage = makeEmptyPage();
-          stack.appendChild(currentPage);
-          pageInner = currentPage.querySelector(".page-inner");
-          pageInner.appendChild(pair);
-        }
-
-        // Now continue the section on the current page. The "pair" we added already includes a title,
-        // so for subsequent pages we will repeat the title as needed.
-        shell = pair; // continue appending into this shell
-      } else {
-        // Section with no children: place just the shell+title
-        if(!tryAppend(shell)){
-          currentPage = makeEmptyPage();
-          stack.appendChild(currentPage);
-          pageInner = currentPage.querySelector(".page-inner");
-          pageInner.appendChild(shell);
-        }
-      }
-
-      // Add remaining children, repeating the title when we spill
-      for(let i=1; i<bodyKids.length; i++){
-        const node = bodyKids[i].cloneNode(true);
-        shell.appendChild(node);
-        if(pageInner.scrollHeight > pageInner.clientHeight){
-          // remove the node and start a new page with a fresh shell + repeated title
-          shell.removeChild(node);
-
-          currentPage = makeEmptyPage();
-          stack.appendChild(currentPage);
-          pageInner = currentPage.querySelector(".page-inner");
-
-          shell = sec.cloneNode(false);
-          if(title) shell.appendChild(title.cloneNode(true));
-          pageInner.appendChild(shell);
-
-          shell.appendChild(node);
-        }
-      }
-    });
-
-    // update page counter UI
-    const pages = Array.from(stack.querySelectorAll(".page"));
-    const total = pages.length;
-    counter.textContent = total > 1 ? `${total} pages` : `1 page`;
-
+    const pages=$$(".page");let overflow=false;
+    pages.forEach((page,i)=>{const p=page.querySelector(".page-inner");if(p.scrollHeight>p.clientHeight+1){overflow=true;page.classList.add("paper-overflow");}if(state.layout.numbers){const n=document.createElement("div");n.className="page-footer";n.textContent=(i+1)+" / "+pages.length;page.append(n);}});
+    counter.textContent=pages.length+(pages.length===1?" page":" pages")+(overflow?" · Long entry exceeds page; shorten it or reduce font size.":"");
+    counter.dataset.overflow=String(overflow);
     scalePagesToFit();
   }
-
-  // ------- Scale page previews to panel width -------
   function scalePagesToFit(){
-    const panel = $(".preview-panel");
-    const pages = $$(".page");
-    if(!pages.length) return;
-
-    pages.forEach(p => p.style.transform = "none");
-
-    const naturalWidth = pages[0].getBoundingClientRect().width;
-    const panelWidth   = panel.clientWidth || panel.getBoundingClientRect().width;
-
-    const target = Math.min(panelWidth - 8, naturalWidth);
-    const scale  = Math.max(0.5, Math.min(1, target / naturalWidth));
-
-    pages.forEach(p => { p.style.transform = `scale(${scale})`; });
-
-    const stack = $("#pageStack");
-    stack.style.gap = scale < 0.8 ? "12px" : "16px";
+    const panel=$(".preview-panel");for(const frame of $$(".paper-frame")){const page=frame.firstElementChild;const w=page.offsetWidth,h=page.offsetHeight;const scale=Math.min(1,Math.max(0.1,(panel.clientWidth-12)/w));page.style.transform="scale("+scale+")";frame.style.width=w*scale+"px";frame.style.height=h*scale+"px";}
   }
+  function printResume(){paginateIntoPages();if($(".preview-counter").dataset.overflow==="true"){ask("Review long entries","At least one entry exceeds a page. Reduce the font size or shorten the entry before exporting.");return;}save();window.print();}
 
 // ------- Update & boot with scroll restore -------
 function update(){
@@ -634,8 +553,7 @@ function update(){
   });
 
   $("#btnPrint").addEventListener("click", () => {
-    window.scrollTo({ top: 0, behavior: "instant" });
-    window.print();
+    printResume();
   });
 
   // Resize: rescale preview pages
@@ -1127,6 +1045,9 @@ function update(){
   $("#sectionSettings").onclick=()=>{renderArrange();$("#sectionDialog").showModal();};
   $("#closeArrange").onclick=()=>$("#sectionDialog").close();
   $("#addLink").onclick=()=>{if(!state.contact.links.length)state.contact.links.push({label:"",url:$("#link1").value});state.contact.links.push({label:"",url:""});renderLinks();update();};
+  $("#previewPrint").onclick=printResume;
+  $("#pdfSettings").onclick=()=>{const l=state.layout;$("#paperSize").value=l.size;$("#paperMargin").value=l.margin;$("#paperFont").value=l.font;$("#paperNumbers").checked=l.numbers;$("#pdfDialog").showModal();};
+  $("#pdfDone").onclick=()=>{state.layout={size:$("#paperSize").value,margin:Number($("#paperMargin").value),font:Number($("#paperFont").value),numbers:$("#paperNumbers").checked};$("#pdfDialog").close();update();save();};
   window.addEventListener("pagehide",save);
   document.addEventListener("visibilitychange",()=>{if(document.hidden)save();});
   document.getElementById("refreshApp").onclick=()=>{save();location.reload();};

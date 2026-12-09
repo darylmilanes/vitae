@@ -20,7 +20,7 @@
         <span class="dot" aria-hidden="true"></span>
         Vitae
       </div>
-      <div class="header-actions"><small>v2.1</small><button id="refreshApp" aria-label="Refresh app">↻</button><button id="menuOpen" aria-label="Open menu" aria-expanded="false">☰</button></div>
+      <div class="header-actions"><small>v2.2</small><button id="refreshApp" aria-label="Refresh app">↻</button><button id="menuOpen" aria-label="Open menu" aria-expanded="false">☰</button></div>
     </div>
     <div id="shade" hidden></div><aside id="menu" hidden aria-label="Navigation"><h2>Vitae</h2><button data-view="editor" aria-current="page">Resume editor</button><button data-view="preview">Preview</button><hr><div class="btns">
         <button id="btnExport" class="quiet">Export JSON</button>
@@ -184,7 +184,7 @@
       </div>
 
       <!-- Sticky Preview -->
-      <div class="preview-panel">
+      <div class="preview-panel"><div class="preview-tools"><button id="pdfSettings">Layout</button><button id="previewPrint" class="primary">Save PDF</button></div>
         <div class="page-stack" id="pageStack">
           <!-- Pages injected here -->
         </div>
@@ -192,7 +192,7 @@
     </div>
   </div>
 
-<dialog id="sectionDialog"><h2>Arrange sections</h2><p>Hide sections from the resume without deleting their contents.</p><div id="arrangeList"></div><button id="closeArrange" class="primary">Done</button></dialog><dialog id="appDialog"><h2 id="dialogTitle"></h2><p id="dialogText"></p><div class="btns"><button id="dialogCancel">Cancel</button><button id="dialogOK" class="primary">OK</button></div></dialog><div id="toast" role="status" aria-live="polite"></div>
+<dialog id="pdfDialog"><h2>Document layout</h2><label for="paperSize">Paper size</label><select id="paperSize"><option value="A4">A4</option><option value="Letter">US Letter</option></select><label for="paperMargin">Margins</label><select id="paperMargin"><option value="0.5">Narrow · 0.5 in</option><option value="0.7">Standard · 0.7 in</option><option value="1">Wide · 1 in</option></select><label for="paperFont">Body font size</label><select id="paperFont"><option value="10">10 pt</option><option value="11">11 pt</option><option value="12">12 pt</option></select><label class="checkline"><input type="checkbox" id="paperNumbers"> Page numbers</label><button id="pdfDone" class="primary">Done</button></dialog><dialog id="sectionDialog"><h2>Arrange sections</h2><p>Hide sections from the resume without deleting their contents.</p><div id="arrangeList"></div><button id="closeArrange" class="primary">Done</button></dialog><dialog id="appDialog"><h2 id="dialogTitle"></h2><p id="dialogText"></p><div class="btns"><button id="dialogCancel">Cancel</button><button id="dialogOK" class="primary">OK</button></div></dialog><div id="toast" role="status" aria-live="polite"></div>
 <script src="script.js?v=2.0"></script>
 </body>
 </html>
