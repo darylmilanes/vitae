@@ -30,14 +30,19 @@
  function toast(message){const el=document.getElementById("toast");el.textContent=message;el.classList.add("show");clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.classList.remove("show"),3500);}
  function ask(title,message,action){const d=document.getElementById("appDialog");document.getElementById("dialogTitle").textContent=title;document.getElementById("dialogText").textContent=message;document.getElementById("dialogCancel").onclick=()=>d.close();document.getElementById("dialogOK").onclick=()=>{d.close();if(action)action();};d.showModal();}
  
-  let state = normalize(load() || emptyState);
+  const PROFILE_KEY="vitae-profiles-v1";
+  function readProfiles(){try{const p=JSON.parse(localStorage.getItem(PROFILE_KEY));if(p&&Array.isArray(p.items)&&p.items.some(x=>x.id===p.active&&!x.archived))return p;}catch{}return {active:"original",items:[{id:"original",name:"My resume",archived:false,data:load()||emptyState}]};}
+  let profiles=readProfiles();
+  let state=normalize(profiles.items.find(x=>x.id===profiles.active).data);
+  function persistProfiles(){try{localStorage.setItem(PROFILE_KEY,JSON.stringify(profiles));return true;}catch(e){toast("Storage unavailable or full. Export a backup.");return false;}}
+
 
   // ------- Utilities -------
   const $  = (sel) => document.querySelector(sel);
   const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 
   function save(){
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch(e){ toast("Could not save locally. Export a backup."); }
+    const p=profiles.items.find(x=>x.id===profiles.active);if(p){p.data=state;p.updated=Date.now();persistProfiles();}
   }
   let saveTimer;
   function autosave(){ clearTimeout(saveTimer); saveTimer = setTimeout(save, 500); }
@@ -521,7 +526,7 @@ function update(){
     const blob = new Blob([JSON.stringify(state, null, 2)], {type: "application/json"});
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = "resume-data.json";
+    a.download = (profiles.items.find(x=>x.id===profiles.active)?.name||"resume").replace(/[^a-z0-9_-]+/gi,"-")+".json";
     a.click();
     URL.revokeObjectURL(a.href);
   });
@@ -545,7 +550,7 @@ function update(){
   });
 
   $("#btnReset").addEventListener("click", () => {
-    ask("Reset resume?","This will erase your saved resume on this browser.",()=>{
+    ask("Reset resume?","This will clear the current resume only. Other resumes are unaffected.",()=>{
       state = normalize(emptyState);
       save();
       boot(); toast("Resume reset");
@@ -1048,6 +1053,20 @@ function update(){
   $("#previewPrint").onclick=printResume;
   $("#pdfSettings").onclick=()=>{const l=state.layout;$("#paperSize").value=l.size;$("#paperMargin").value=l.margin;$("#paperFont").value=l.font;$("#paperNumbers").checked=l.numbers;$("#pdfDialog").showModal();};
   $("#pdfDone").onclick=()=>{state.layout={size:$("#paperSize").value,margin:Number($("#paperMargin").value),font:Number($("#paperFont").value),numbers:$("#paperNumbers").checked};$("#pdfDialog").close();update();save();};
+
+  function activeLabel(){const p=profiles.items.find(x=>x.id===profiles.active);$("#activeResume").textContent=p?.name||"My resume";}
+  function switchProfile(id){const p=profiles.items.find(x=>x.id===id&&!x.archived);if(!p)return;clearTimeout(saveTimer);save();profiles.active=id;state=normalize(p.data);persistProfiles();boot();activeLabel();renderProfiles();}
+  function nameProfile(title,initial,action){const d=$("#profileNameDialog"),input=$("#profileName");$("#profileNameTitle").textContent=title;input.value=initial;$("#profileNameError").textContent="";$("#profileNameCancel").onclick=()=>d.close();$("#profileNameSave").onclick=()=>{const name=input.value.trim();if(!name){$("#profileNameError").textContent="Enter a resume name.";return;}d.close();action(name);};d.showModal();input.focus();}
+  function addProfile(name,data){save();const id=globalThis.crypto?.randomUUID?.()||Date.now()+"-"+Math.random().toString(36).slice(2);profiles.items.push({id,name,archived:false,data:normalize(data),updated:Date.now()});switchProfile(id);}
+  function renderProfiles(){const host=$("#profilesList");host.replaceChildren();for(const p of [...profiles.items].sort((a,b)=>Number(a.archived)-Number(b.archived))){const row=document.createElement("div");row.className="profile-row";const title=document.createElement("strong");title.textContent=p.name;const status=document.createElement("small");status.textContent=p.archived?"Archived":p.id===profiles.active?"Current resume":"Saved resume";row.append(title,status);const actions=document.createElement("div");actions.className="profile-actions";function button(label,fn,disabled=false){const b=document.createElement("button");b.textContent=label;b.disabled=disabled;b.onclick=fn;actions.append(b);}
+  if(p.archived){button("Restore",()=>{p.archived=false;persistProfiles();renderProfiles();});}else{button("Open",()=>{switchProfile(p.id);$("#profilesDialog").close();},p.id===profiles.active);button("Rename",()=>nameProfile("Rename resume",p.name,name=>{p.name=name;persistProfiles();activeLabel();renderProfiles();}));button("Duplicate",()=>nameProfile("Duplicate resume",p.name+" copy",name=>{save();addProfile(name,p.data);}));button("Archive",()=>{if(profiles.items.filter(x=>!x.archived).length<2){toast("Keep at least one active resume.");return;}ask("Archive resume?","You can restore it later.",()=>{if(p.id===profiles.active){const next=profiles.items.find(x=>!x.archived&&x.id!==p.id);switchProfile(next.id);}p.archived=true;persistProfiles();renderProfiles();});});}row.append(actions);host.append(row);}}
+  function openProfiles(){save();renderProfiles();$("#profilesDialog").showModal();}
+
+  $("#profilesOpen").onclick=()=>{document.getElementById("menu").hidden=true;document.getElementById("shade").hidden=true;document.getElementById("menuOpen").setAttribute("aria-expanded","false");openProfiles();};
+  $("#activeResume").onclick=openProfiles;
+  $("#profilesDone").onclick=()=>$("#profilesDialog").close();
+  $("#newProfile").onclick=()=>nameProfile("New resume","",name=>addProfile(name,emptyState));
+  activeLabel();save();
   window.addEventListener("pagehide",save);
   document.addEventListener("visibilitychange",()=>{if(document.hidden)save();});
   document.getElementById("refreshApp").onclick=()=>{save();location.reload();};
