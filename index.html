@@ -3,10 +3,13 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>Resume Builder · Minimal & ATS-Friendly</title>
+<title>Vitae · Resume Builder</title>
+<meta name="theme-color" content="#f5f7f8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 <meta name="description" content="A minimal, ATS-friendly resume builder with local autosave. No sign-up, just export/import JSON and print to PDF." />
 
-<link rel="stylesheet" href="style.css" />
+<link rel="stylesheet" href="style.css?v=2.0" />
 </head>
 <body>
 
@@ -15,9 +18,11 @@
     <div class="topbar">
       <div class="brand">
         <span class="dot" aria-hidden="true"></span>
-        Resume Builder
+        Vitae
       </div>
-      <div class="btns">
+      <div class="header-actions"><small>v2.0</small><button id="refreshApp" aria-label="Refresh app">↻</button><button id="menuOpen" aria-label="Open menu" aria-expanded="false">☰</button></div>
+    </div>
+    <div id="shade" hidden></div><aside id="menu" hidden aria-label="Navigation"><h2>Vitae</h2><button data-view="editor" aria-current="page">Resume editor</button><button data-view="preview">Preview</button><hr><div class="btns">
         <button id="btnExport" class="quiet">Export JSON</button>
         <label class="quiet" style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;">
           <input id="fileImport" class="file" type="file" accept="application/json" />
@@ -25,9 +30,7 @@
         </label>
         <button id="btnReset" class="danger">Reset</button>
         <button id="btnPrint" class="primary">Print / Save PDF</button>
-      </div>
-    </div>
-
+      </div><button id="installApp">Install app</button></aside>
     <div class="grid">
       <!-- Editor -->
       <div class="editor" id="editor">
@@ -37,31 +40,31 @@
           <h2>Contact</h2>
           <div class="row">
             <div>
-              <label>Full name</label>
+              <label for="fullName">Full name</label>
               <input type="text" id="fullName" placeholder="Your name" />
             </div>
             <div>
-              <label>Title</label>
+              <label for="title">Title</label>
               <input type="text" id="title" placeholder="Product Manager, Software Engineer, etc." />
             </div>
           </div>
           <div class="row">
             <div>
-              <label>Email</label>
+              <label for="email">Email</label>
               <input type="email" id="email" placeholder="you@email.com" />
             </div>
             <div>
-              <label>Phone</label>
+              <label for="phone">Phone</label>
               <input type="tel" id="phone" placeholder="+63 9xx xxx xxxx" />
             </div>
           </div>
           <div class="row">
             <div>
-              <label>Location</label>
+              <label for="location">Location</label>
               <input type="text" id="location" placeholder="City, Country" />
             </div>
             <div>
-              <label>Website / LinkedIn</label>
+              <label for="link1">Website / LinkedIn</label>
               <input type="url" id="link1" placeholder="https://…" />
               <div class="hint">Add one main link for now (you can list more in Summary/Projects).</div>
             </div>
@@ -73,7 +76,7 @@
           <h2>Professional Summary</h2>
           <div class="row-1">
             <div>
-              <label>Short summary (2–4 lines)</label>
+              <label for="summary">Short summary (2–4 lines)</label>
               <textarea id="summary" placeholder="Brief profile focused on outcomes and strengths."></textarea>
             </div>
           </div>
@@ -84,7 +87,7 @@
           <h2>Skills</h2>
           <div class="row-1">
             <div>
-              <label>List skills (comma-separated)</label>
+              <label for="skills">List skills (comma-separated)</label>
               <input type="text" id="skills" placeholder="Python, Project Management, SQL, Stakeholder Communication" />
               <div class="hint">Keep 8–14 skills, grouped by type if helpful.</div>
             </div>
@@ -159,7 +162,7 @@
           <h2>Others (Optional)</h2>
           <div class="row-1" style="margin-bottom:8px;">
             <div>
-              <label>Section Title (rename "Others")</label>
+              <label for="otherTitle">Section Title (rename "Others")</label>
               <input type="text" id="otherTitle" placeholder="Others, Volunteer Work, Affiliations, Patents…" />
             </div>
           </div>
@@ -189,6 +192,7 @@
     </div>
   </div>
 
-<script src="script.js"></script>
+<dialog id="appDialog"><h2 id="dialogTitle"></h2><p id="dialogText"></p><div class="btns"><button id="dialogCancel">Cancel</button><button id="dialogOK" class="primary">OK</button></div></dialog><div id="toast" role="status" aria-live="polite"></div>
+<script src="script.js?v=2.0"></script>
 </body>
 </html>

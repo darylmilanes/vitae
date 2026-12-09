@@ -13,19 +13,33 @@
     projects: []
   };
 
-  let state = load() || emptyState;
+  function normalize(data){
+ if(!data || typeof data!=="object" || Array.isArray(data)) throw new Error("Invalid resume");
+ const str=v=>typeof v==="string"?v:"";
+ const obj=v=>v && typeof v==="object" && !Array.isArray(v)?v:{};
+ const list=v=>Array.isArray(v)?v.filter(x=>x && typeof x==="object"&&!Array.isArray(x)).map(x=>Object.fromEntries(Object.entries(x).filter(([k])=>!["__proto__","constructor","prototype"].includes(k)).map(([k,v])=>[k,Array.isArray(v)?v.filter(y=>typeof y==="string"):str(v)]))):[];
+ const contact=obj(data.contact), others=obj(data.others);
+ const out={version:1,contact:{fullName:str(contact.fullName),title:str(contact.title),email:str(contact.email),phone:str(contact.phone),location:str(contact.location),links:list(contact.links)},summary:str(data.summary),skills:Array.isArray(data.skills)?data.skills.filter(x=>typeof x==="string"):[],others:{sectionTitle:str(others.sectionTitle)||"Others",items:list(others.items)}};
+ for(const k of ["experience","education","projects","licenses","certifications","awards","research","references"]) out[k]=list(data[k]);
+ return out;
+ }
+ function safeUrl(v){try{const u=new URL(v);return ["http:","https:"].includes(u.protocol)?escapeHtml(u.href):"#";}catch{return "#";}}
+ function toast(message){const el=document.getElementById("toast");el.textContent=message;el.classList.add("show");clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.classList.remove("show"),3500);}
+ function ask(title,message,action){const d=document.getElementById("appDialog");document.getElementById("dialogTitle").textContent=title;document.getElementById("dialogText").textContent=message;document.getElementById("dialogCancel").onclick=()=>d.close();document.getElementById("dialogOK").onclick=()=>{d.close();if(action)action();};d.showModal();}
+ 
+  let state = normalize(load() || emptyState);
 
   // ------- Utilities -------
   const $  = (sel) => document.querySelector(sel);
   const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 
   function save(){
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch(e){}
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch(e){ toast("Could not save locally. Export a backup."); }
   }
   let saveTimer;
   function autosave(){ clearTimeout(saveTimer); saveTimer = setTimeout(save, 500); }
   function load(){
-    try { const raw = localStorage.getItem(STORAGE_KEY); return raw ? JSON.parse(raw) : null; }
+    try { const raw = localStorage.getItem(STORAGE_KEY); return raw ? normalize(JSON.parse(raw)) : null; }
     catch(e){ return null; }
   }
   function sanitize(str){ return (str || "").toString().trim(); }
@@ -52,11 +66,11 @@
     $("#summary").value  = state.summary || "";
     $("#skills").value   = state.skills.join(", ");
 
-    $("#fullName").addEventListener("input", e => { state.contact.fullName = e.target.value; update(); });
+    $("#fullName").oninput = e => { state.contact.fullName = e.target.value; update(); };
     $("#title").addEventListener("input",    e => { state.contact.title    = e.target.value; update(); });
     $("#email").addEventListener("input",    e => { state.contact.email    = e.target.value; update(); });
     $("#phone").addEventListener("input",    e => { state.contact.phone    = e.target.value; update(); });
-    $("#location").addEventListener("input", e => { state.contact.location = e.target.value; update(); });
+    $("#location").oninput = e => { state.contact.location = e.target.value; update(); };
     $("#link1").addEventListener("input",    e => { state.contact.links = [{label:"", url:e.target.value}]; update(); });
     $("#summary").addEventListener("input",  e => { state.summary = e.target.value; update(); });
     $("#skills").addEventListener("input",   e => { state.skills  = splitSkills(e.target.value); update(); });
@@ -72,7 +86,7 @@
       line.innerHTML = `
         <div>
           <label>Bullet ${idx+1}</label>
-          <input type="text" value="${val || ""}">
+          <input type="text" value="${escapeHtml(val || "")}">
         </div>`;
       const input = line.querySelector("input");
       input.addEventListener("input", e => onChange({ type:"edit", index: idx, value: e.target.value }));
@@ -110,26 +124,26 @@
         <div class="row">
           <div>
             <label>Role</label>
-            <input type="text" value="${exp.role || ""}">
+            <input type="text" value="${escapeHtml(exp.role || "")}">
           </div>
           <div>
             <label>Company</label>
-            <input type="text" value="${exp.company || ""}">
+            <input type="text" value="${escapeHtml(exp.company || "")}">
           </div>
         </div>
         <div class="row">
           <div>
             <label>Location</label>
-            <input type="text" value="${exp.location || ""}">
+            <input type="text" value="${escapeHtml(exp.location || "")}">
           </div>
           <div class="row">
             <div>
               <label>Start</label>
-              <input type="text" value="${exp.start || ""}">
+              <input type="text" value="${escapeHtml(exp.start || "")}">
             </div>
             <div>
               <label>End (or “Present”)</label>
-              <input type="text" value="${exp.end || ""}">
+              <input type="text" value="${escapeHtml(exp.end || "")}">
             </div>
           </div>
         </div>
@@ -181,21 +195,21 @@
         <div class="row">
           <div>
             <label>Degree</label>
-            <input type="text" value="${edu.degree || ""}">
+            <input type="text" value="${escapeHtml(edu.degree || "")}">
           </div>
           <div>
             <label>School</label>
-            <input type="text" value="${edu.school || ""}">
+            <input type="text" value="${escapeHtml(edu.school || "")}">
           </div>
         </div>
         <div class="row">
           <div>
             <label>Location</label>
-            <input type="text" value="${edu.location || ""}">
+            <input type="text" value="${escapeHtml(edu.location || "")}">
           </div>
           <div>
             <label>Year (e.g., 2024)</label>
-            <input type="text" value="${edu.year || ""}">
+            <input type="text" value="${escapeHtml(edu.year || "")}">
           </div>
         </div>
       `;
@@ -245,17 +259,17 @@
         <div class="row">
           <div>
             <label>Name</label>
-            <input type="text" value="${p.name || ""}">
+            <input type="text" value="${escapeHtml(p.name || "")}">
           </div>
           <div>
             <label>Link (URL)</label>
-            <input type="url" value="${p.link || ""}">
+            <input type="url" value="${escapeHtml(p.link || "")}">
           </div>
         </div>
         <div class="row-1">
           <div>
             <label>One-line summary</label>
-            <input type="text" value="${p.summary || ""}">
+            <input type="text" value="${escapeHtml(p.summary || "")}">
           </div>
         </div>
       `;
@@ -298,7 +312,7 @@
   function buildResumeHtml(){
     const c = state.contact || {};
     const link = (c.links && c.links[0] && c.links[0].url)
-      ? `<span> • <a href="${escapeHtml(c.links[0].url)}">${escapeHtml(c.links[0].url)}</a></span>` : "";
+      ? `<span> • <a href="${safeUrl(c.links[0].url)}">${escapeHtml(c.links[0].url)}</a></span>` : "";
 
     const summary = sanitize(state.summary);
     const skills  = state.skills || [];
@@ -366,7 +380,7 @@
           <h3>Projects</h3>
           ${pro.map(p => `
             <div class="r-item">
-              <div class="r-role">${escapeHtml(p.name || "")}${p.link ? ` — <a href="${escapeHtml(p.link)}">${escapeHtml(p.link)}</a>` : ""}</div>
+              <div class="r-role">${escapeHtml(p.name || "")}${p.link ? ` — <a href="${safeUrl(p.link)}">${escapeHtml(p.link)}</a>` : ""}</div>
               ${p.summary ? `<div>${escapeHtml(p.summary)}</div>` : ""}
               ${Array.isArray(p.bullets) && p.bullets.length ? `
                 <ul class="r-bullets">
@@ -531,568 +545,4 @@
   }
 
 // ------- Update & boot with scroll restore -------
-function update(){
-  autosave();
-  const panel = document.querySelector(".preview-panel");
-  const prevScroll = panel.scrollTop;   // remember scroll
-
-  paginateIntoPages();
-
-  // restore scroll after rebuild
-  panel.scrollTop = prevScroll;
-}
-
-  function boot(){
-    initFields();
-    renderExperience();
-    renderEducation();
-    renderProjects();
-    paginateIntoPages();
-  }
-  boot();
-
-  // Add / Remove items
-  $("#addExp").addEventListener("click", () => {
-    state.experience.push({ role:"", company:"", location:"", start:"", end:"", bullets:[] });
-    update(); renderExperience();
-  });
-  $("#addEdu").addEventListener("click", () => {
-    state.education.push({ degree:"", school:"", location:"", year:"", details:[] });
-    update(); renderEducation();
-  });
-  $("#addProj").addEventListener("click", () => {
-    state.projects.push({ name:"", link:"", summary:"", bullets:[] });
-    update(); renderProjects();
-  });
-
-  // Export / Import / Reset / Print
-  $("#btnExport").addEventListener("click", () => {
-    const blob = new Blob([JSON.stringify(state, null, 2)], {type: "application/json"});
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = "resume-data.json";
-    a.click();
-    URL.revokeObjectURL(a.href);
-  });
-
-  $("#fileImport").addEventListener("change", (e) => {
-    const file = e.target.files?.[0];
-    if(!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      try{
-        const data = JSON.parse(reader.result);
-        state = Object.assign({}, emptyState, data);
-        save();
-        boot();
-      }catch(err){
-        alert("Invalid JSON file.");
-      }
-    };
-    reader.readAsText(file);
-    e.target.value = "";
-  });
-
-  $("#btnReset").addEventListener("click", () => {
-    if(confirm("This will erase all your resume data on this browser. Continue?")){
-      state = JSON.parse(JSON.stringify(emptyState));
-      save();
-      boot();
-    }
-  });
-
-  $("#btnPrint").addEventListener("click", () => {
-    window.scrollTo({ top: 0, behavior: "instant" });
-    window.print();
-  });
-
-  // Resize: rescale preview pages
-  window.addEventListener("resize", scalePagesToFit);
-  setTimeout(scalePagesToFit, 50);
-
-  // Keyboard shortcuts
-  window.addEventListener("keydown", (e) => {
-    if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s"){
-      e.preventDefault(); save();
-    }
-  });
-
-  /* ========= ADD-ON: Optional Sections (Licenses, Certifications, Awards, Research, Others, References) ========= */
-
-  /* 1) Ensure default keys exist in state (non-breaking) */
-  const __ADDON_DEFAULTS__ = {
-    licenses: [],
-    certifications: [],
-    awards: [],
-    research: [],
-    others: { sectionTitle: "Others", items: [] },
-    references: []
-  };
-  Object.entries(__ADDON_DEFAULTS__).forEach(([k, v]) => {
-    if (state[k] === undefined) state[k] = JSON.parse(JSON.stringify(v));
-  });
-
-  /* 2) Small helpers */
-  function ensureArray(obj, key){ if(!Array.isArray(obj[key])) obj[key] = []; }
-  function textInputRow(labelTxt, value, onInput, type="text"){
-    const wrap = document.createElement("div");
-    wrap.className = "row-1";
-    wrap.innerHTML = `
-      <div>
-        <label>${labelTxt}</label>
-        <input type="${type}" value="${value || ""}">
-      </div>`;
-    const input = wrap.querySelector("input");
-    input.addEventListener("input", e => onInput(e.target.value));
-    return wrap;
-  }
-  function twoColRow(pairs){
-    const wrap = document.createElement("div");
-    wrap.className = "row";
-    pairs.forEach(p => {
-      const cell = document.createElement("div");
-      cell.innerHTML = `
-        <label>${p.label}</label>
-        <input type="${p.type || "text"}" value="${p.value || ""}">
-      `;
-      const input = cell.querySelector("input");
-      input.addEventListener("input", e => p.onInput(e.target.value));
-      wrap.appendChild(cell);
-    });
-    return wrap;
-  }
-  function actionsBar(arr, idx, rerender){
-    const actions = document.createElement("div");
-    actions.className = "item-actions";
-    actions.innerHTML = `
-      <button class="quiet">▲</button>
-      <button class="quiet">▼</button>
-      <button class="danger">Delete</button>`;
-    const [up, down, del] = actions.querySelectorAll("button");
-    up.addEventListener("click",   () => { move(arr, idx, idx-1); update(); rerender(); });
-    down.addEventListener("click", () => { move(arr, idx, idx+1); update(); rerender(); });
-    del.addEventListener("click",  () => { arr.splice(idx,1); update(); rerender(); });
-    return actions;
-  }
-
-  /* 3) RENDERERS */
-
-  function renderLicenses(){
-    ensureArray(state, "licenses");
-    const host = document.getElementById("licList");
-    if(!host) return;
-    host.innerHTML = "";
-    state.licenses.forEach((it, i) => {
-      const node = document.createElement("div");
-      node.className = "item";
-
-      node.appendChild(twoColRow([
-        { label: "Name/Title", value: it.name, onInput: v => { it.name=v; update(); } },
-        { label: "Issuing Authority", value: it.issuer, onInput: v => { it.issuer=v; update(); } },
-      ]));
-      node.appendChild(twoColRow([
-        { label: "Issued (e.g., Jun 2024)", value: it.issued, onInput: v => { it.issued=v; update(); } },
-        { label: "Expires (optional)", value: it.expires, onInput: v => { it.expires=v; update(); } },
-      ]));
-      node.appendChild(twoColRow([
-        { label: "Credential ID (optional)", value: it.credId, onInput: v => { it.credId=v; update(); } },
-        { label: "Credential URL (optional)", value: it.credUrl, onInput: v => { it.credUrl=v; update(); }, type:"url" },
-      ]));
-      node.appendChild(textInputRow("Location (optional)", it.location, v => { it.location=v; update(); }));
-
-      const bullets = makeBulletInputs(it.bullets || [], evt => {
-        (it.bullets ||= []);
-        if(evt.type==="edit"){ it.bullets[evt.index]=evt.value; update(); }
-        if(evt.type==="add"){ it.bullets.push(""); update(); renderLicenses(); }
-        if(evt.type==="remove-last"){ it.bullets.pop(); update(); renderLicenses(); }
-      });
-      node.appendChild(bullets);
-
-      node.appendChild(actionsBar(state.licenses, i, renderLicenses));
-      host.appendChild(node);
-    });
-  }
-
-  function renderCertifications(){
-    ensureArray(state, "certifications");
-    const host = document.getElementById("certList");
-    if(!host) return;
-    host.innerHTML = "";
-    state.certifications.forEach((it, i) => {
-      const node = document.createElement("div");
-      node.className = "item";
-
-      node.appendChild(twoColRow([
-        { label: "Name/Title", value: it.name, onInput: v => { it.name=v; update(); } },
-        { label: "Issuing Authority", value: it.issuer, onInput: v => { it.issuer=v; update(); } },
-      ]));
-      node.appendChild(twoColRow([
-        { label: "Issued (e.g., Jun 2024)", value: it.issued, onInput: v => { it.issued=v; update(); } },
-        { label: "Expires (optional)", value: it.expires, onInput: v => { it.expires=v; update(); } },
-      ]));
-      node.appendChild(twoColRow([
-        { label: "Credential ID (optional)", value: it.credId, onInput: v => { it.credId=v; update(); } },
-        { label: "Credential URL (optional)", value: it.credUrl, onInput: v => { it.credUrl=v; update(); }, type:"url" },
-      ]));
-      node.appendChild(textInputRow("Location (optional)", it.location, v => { it.location=v; update(); }));
-
-      const bullets = makeBulletInputs(it.bullets || [], evt => {
-        (it.bullets ||= []);
-        if(evt.type==="edit"){ it.bullets[evt.index]=evt.value; update(); }
-        if(evt.type==="add"){ it.bullets.push(""); update(); renderCertifications(); }
-        if(evt.type==="remove-last"){ it.bullets.pop(); update(); renderCertifications(); }
-      });
-      node.appendChild(bullets);
-
-      node.appendChild(actionsBar(state.certifications, i, renderCertifications));
-      host.appendChild(node);
-    });
-  }
-
-  function renderAwards(){
-    ensureArray(state, "awards");
-    const host = document.getElementById("awardList");
-    if(!host) return;
-    host.innerHTML = "";
-    state.awards.forEach((it, i) => {
-      const node = document.createElement("div");
-      node.className = "item";
-
-      node.appendChild(twoColRow([
-        { label: "Title", value: it.title, onInput: v => { it.title=v; update(); } },
-        { label: "Issuer/Organizer", value: it.issuer, onInput: v => { it.issuer=v; update(); } },
-      ]));
-      node.appendChild(twoColRow([
-        { label: "Date", value: it.date, onInput: v => { it.date=v; update(); } },
-        { label: "Scope (e.g., Company, National)", value: it.scope, onInput: v => { it.scope=v; update(); } },
-      ]));
-      node.appendChild(textInputRow("Location (optional)", it.location, v => { it.location=v; update(); }));
-      node.appendChild(textInputRow("One-line description (optional)", it.summary, v => { it.summary=v; update(); }));
-
-      const bullets = makeBulletInputs(it.bullets || [], evt => {
-        (it.bullets ||= []);
-        if(evt.type==="edit"){ it.bullets[evt.index]=evt.value; update(); }
-        if(evt.type==="add"){ it.bullets.push(""); update(); renderAwards(); }
-        if(evt.type==="remove-last"){ it.bullets.pop(); update(); renderAwards(); }
-      });
-      node.appendChild(bullets);
-
-      node.appendChild(actionsBar(state.awards, i, renderAwards));
-      host.appendChild(node);
-    });
-  }
-
-  function renderResearch(){
-    ensureArray(state, "research");
-    const host = document.getElementById("resList");
-    if(!host) return;
-    host.innerHTML = "";
-    state.research.forEach((it, i) => {
-      const node = document.createElement("div");
-      node.className = "item";
-
-      node.appendChild(twoColRow([
-        { label: "Title", value: it.title, onInput: v => { it.title=v; update(); } },
-        { label: "Venue (Journal/Conference/Repository)", value: it.venue, onInput: v => { it.venue=v; update(); } },
-      ]));
-      node.appendChild(twoColRow([
-        { label: "Publication Date", value: it.pubDate, onInput: v => { it.pubDate=v; update(); } },
-        { label: "DOI / URL (optional)", value: it.url, onInput: v => { it.url=v; update(); }, type:"url" },
-      ]));
-      node.appendChild(textInputRow("Co-authors (comma-separated)", it.authors, v => { it.authors=v; update(); }));
-      node.appendChild(textInputRow("One-line summary (optional)", it.summary, v => { it.summary=v; update(); }));
-
-      const bullets = makeBulletInputs(it.bullets || [], evt => {
-        (it.bullets ||= []);
-        if(evt.type==="edit"){ it.bullets[evt.index]=evt.value; update(); }
-        if(evt.type==="add"){ it.bullets.push(""); update(); renderResearch(); }
-        if(evt.type==="remove-last"){ it.bullets.pop(); update(); renderResearch(); }
-      });
-      node.appendChild(bullets);
-
-      node.appendChild(actionsBar(state.research, i, renderResearch));
-      host.appendChild(node);
-    });
-  }
-
-  function renderOthers(){
-    if(!state.others || typeof state.others !== "object"){
-      state.others = { sectionTitle: "Others", items: [] };
-    }
-    const titleEl = document.getElementById("otherTitle");
-    if(titleEl){
-      titleEl.value = state.others.sectionTitle || "Others";
-      titleEl.addEventListener("input", e => {
-        state.others.sectionTitle = e.target.value || "Others";
-        update();
-      }, { once: true });
-    }
-
-    const host = document.getElementById("otherList");
-    if(!host) return;
-    host.innerHTML = "";
-    ensureArray(state.others, "items");
-
-    state.others.items.forEach((it, i) => {
-      const node = document.createElement("div");
-      node.className = "item";
-
-      node.appendChild(twoColRow([
-        { label: "Heading", value: it.heading, onInput: v => { it.heading=v; update(); } },
-        { label: "Subheading", value: it.subheading, onInput: v => { it.subheading=v; update(); } },
-      ]));
-      node.appendChild(twoColRow([
-        { label: "Meta (date/location/tags)", value: it.meta, onInput: v => { it.meta=v; update(); } },
-        { label: "Link (optional)", value: it.link, onInput: v => { it.link=v; update(); }, type:"url" },
-      ]));
-
-      const bullets = makeBulletInputs(it.bullets || [], evt => {
-        (it.bullets ||= []);
-        if(evt.type==="edit"){ it.bullets[evt.index]=evt.value; update(); }
-        if(evt.type==="add"){ it.bullets.push(""); update(); renderOthers(); }
-        if(evt.type==="remove-last"){ it.bullets.pop(); update(); renderOthers(); }
-      });
-      node.appendChild(bullets);
-
-      node.appendChild(actionsBar(state.others.items, i, renderOthers));
-      host.appendChild(node);
-    });
-  }
-
-  function renderReferences(){
-    ensureArray(state, "references");
-    const host = document.getElementById("refList");
-    if(!host) return;
-    host.innerHTML = "";
-    state.references.forEach((it, i) => {
-      const node = document.createElement("div");
-      node.className = "item";
-
-      node.appendChild(twoColRow([
-        { label: "Name", value: it.name, onInput: v => { it.name=v; update(); } },
-        { label: "Title/Role", value: it.role, onInput: v => { it.role=v; update(); } },
-      ]));
-      node.appendChild(twoColRow([
-        { label: "Company/Organization", value: it.company, onInput: v => { it.company=v; update(); } },
-        { label: "Relationship (optional)", value: it.rel, onInput: v => { it.rel=v; update(); } },
-      ]));
-      node.appendChild(twoColRow([
-        { label: "Email (optional)", value: it.email, onInput: v => { it.email=v; update(); }, type:"email" },
-        { label: "Phone (optional)", value: it.phone, onInput: v => { it.phone=v; update(); }, type:"tel" },
-      ]));
-      node.appendChild(textInputRow("URL (LinkedIn/Website) (optional)", it.url, v => { it.url=v; update(); }, "url"));
-      node.appendChild(textInputRow("Note (e.g., Available upon request)", it.note, v => { it.note=v; update(); }));
-
-      const bullets = makeBulletInputs(it.bullets || [], evt => {
-        (it.bullets ||= []);
-        if(evt.type==="edit"){ it.bullets[evt.index]=evt.value; update(); }
-        if(evt.type==="add"){ it.bullets.push(""); update(); renderReferences(); }
-        if(evt.type==="remove-last"){ it.bullets.pop(); update(); renderReferences(); }
-      });
-      node.appendChild(bullets);
-
-      node.appendChild(actionsBar(state.references, i, renderReferences));
-      host.appendChild(node);
-    });
-  }
-
-  /* 4) Wire the “Add …” buttons */
-  function wireOptionalButtons(){
-    const addLic   = document.getElementById("addLic");
-    const addCert  = document.getElementById("addCert");
-    const addAward = document.getElementById("addAward");
-    const addRes   = document.getElementById("addRes");
-    const addOther = document.getElementById("addOther");
-    const addRef   = document.getElementById("addRef");
-
-    if(addLic) addLic.addEventListener("click", () => {
-      state.licenses.push({ name:"", issuer:"", issued:"", expires:"", credId:"", credUrl:"", location:"", bullets:[] });
-      update(); renderLicenses();
-    });
-    if(addCert) addCert.addEventListener("click", () => {
-      state.certifications.push({ name:"", issuer:"", issued:"", expires:"", credId:"", credUrl:"", location:"", bullets:[] });
-      update(); renderCertifications();
-    });
-    if(addAward) addAward.addEventListener("click", () => {
-      state.awards.push({ title:"", issuer:"", date:"", scope:"", location:"", summary:"", bullets:[] });
-      update(); renderAwards();
-    });
-    if(addRes) addRes.addEventListener("click", () => {
-      state.research.push({ title:"", venue:"", pubDate:"", url:"", authors:"", summary:"", bullets:[] });
-      update(); renderResearch();
-    });
-    if(addOther) addOther.addEventListener("click", () => {
-      (state.others ||= {sectionTitle:"Others", items:[]});
-      ensureArray(state.others, "items");
-      state.others.items.push({ heading:"", subheading:"", meta:"", link:"", bullets:[] });
-      update(); renderOthers();
-    });
-    if(addRef) addRef.addEventListener("click", () => {
-      state.references.push({ name:"", role:"", company:"", rel:"", email:"", phone:"", url:"", note:"", bullets:[] });
-      update(); renderReferences();
-    });
-  }
-
-  /* 5) Extend the preview by wrapping original buildResumeHtml() */
-  const __orig_buildResumeHtml = buildResumeHtml;
-  buildResumeHtml = function(){
-    const wrap = __orig_buildResumeHtml();
-
-    function esc(s){ return escapeHtml(s || ""); }
-    function makeSection(title){
-      const sec = document.createElement("div");
-      sec.className = "r-section";
-      const h = document.createElement("h3");
-      h.textContent = title;
-      sec.appendChild(h);
-      return sec;
-    }
-    function appendItem(sec, roleHtml, metaHtml, summaryHtml, bulletsArr){
-      const item = document.createElement("div");
-      item.className = "r-item";
-      if(roleHtml){
-        const role = document.createElement("div");
-        role.className = "r-role";
-        role.innerHTML = roleHtml;
-        item.appendChild(role);
-      }
-      if(metaHtml){
-        const meta = document.createElement("div");
-        meta.className = "r-meta";
-        meta.innerHTML = metaHtml;
-        item.appendChild(meta);
-      }
-      if(summaryHtml){
-        const p = document.createElement("div");
-        p.innerHTML = summaryHtml;
-        item.appendChild(p);
-      }
-      if(Array.isArray(bulletsArr) && bulletsArr.filter(Boolean).length){
-        const ul = document.createElement("ul");
-        ul.className = "r-bullets";
-        bulletsArr.filter(Boolean).forEach(b => {
-          const li = document.createElement("li");
-          li.textContent = b;
-          ul.appendChild(li);
-        });
-        item.appendChild(ul);
-      }
-      sec.appendChild(item);
-    }
-
-    /* Licenses */
-    if(Array.isArray(state.licenses) && state.licenses.length){
-      const sec = makeSection("Licenses");
-      state.licenses.forEach(l => {
-        const role = `${esc(l.name)} — ${esc(l.issuer)}`;
-        const meta = [esc(l.issued), esc(l.expires)].filter(Boolean).join(" – ")
-                     + ((l.location && (l.issued || l.expires)) ? " • " : "")
-                     + esc(l.location || "");
-        const creds = [l.credId ? `ID: ${esc(l.credId)}` : "", l.credUrl ? `<a href="${esc(l.credUrl)}">${esc(l.credUrl)}</a>` : ""]
-                      .filter(Boolean).join(" • ");
-        appendItem(sec, role, meta, creds || "", l.bullets);
-      });
-      wrap.appendChild(sec);
-    }
-
-    /* Certifications */
-    if(Array.isArray(state.certifications) && state.certifications.length){
-      const sec = makeSection("Certifications");
-      state.certifications.forEach(c => {
-        const role = `${esc(c.name)} — ${esc(c.issuer)}`;
-        const meta = [esc(c.issued), esc(c.expires)].filter(Boolean).join(" – ")
-                     + ((c.location && (c.issued || c.expires)) ? " • " : "")
-                     + esc(c.location || "");
-        const creds = [c.credId ? `ID: ${esc(c.credId)}` : "", c.credUrl ? `<a href="${esc(c.credUrl)}">${esc(c.credUrl)}</a>` : ""]
-                      .filter(Boolean).join(" • ");
-        appendItem(sec, role, meta, creds || "", c.bullets);
-      });
-      wrap.appendChild(sec);
-    }
-
-    /* Awards */
-    if(Array.isArray(state.awards) && state.awards.length){
-      const sec = makeSection("Awards");
-      state.awards.forEach(a => {
-        const role = `${esc(a.title)} — ${esc(a.issuer)}`;
-        const meta = [esc(a.date), esc(a.scope), esc(a.location)].filter(Boolean).join(" • ");
-        appendItem(sec, role, meta, esc(a.summary || ""), a.bullets);
-      });
-      wrap.appendChild(sec);
-    }
-
-    /* Published Research */
-    if(Array.isArray(state.research) && state.research.length){
-      const sec = makeSection("Published Research");
-      state.research.forEach(r => {
-        const role = `${esc(r.title)} — ${esc(r.venue)}`;
-        const meta = [esc(r.pubDate), r.url ? `<a href="${esc(r.url)}">${esc(r.url)}</a>` : "", esc(r.authors)]
-                      .filter(Boolean).join(" • ");
-        appendItem(sec, role, meta, esc(r.summary || ""), r.bullets);
-      });
-      wrap.appendChild(sec);
-    }
-
-    /* Others (renameable) */
-    if(state.others && Array.isArray(state.others.items) && state.others.items.length){
-      const title = state.others.sectionTitle || "Others";
-      const sec = makeSection(title);
-      state.others.items.forEach(o => {
-        const role = `${esc(o.heading || "")}${o.subheading ? " — " + esc(o.subheading) : ""}`;
-        const meta = [esc(o.meta || ""), o.link ? `<a href="${esc(o.link)}">${esc(o.link)}</a>` : ""].filter(Boolean).join(" • ");
-        appendItem(sec, role, meta, "", o.bullets);
-      });
-      wrap.appendChild(sec);
-    }
-
-    /* References */
-    if(Array.isArray(state.references) && state.references.length){
-      const sec = makeSection("References");
-      state.references.forEach(rf => {
-        const role = `${esc(rf.name)} — ${esc(rf.role)}`;
-        const metaParts = [
-          esc(rf.company || ""),
-          esc(rf.rel || ""),
-          esc(rf.email || ""),
-          esc(rf.phone || ""),
-          rf.url ? `<a href="${esc(rf.url)}">${esc(rf.url)}</a>` : ""
-        ].filter(Boolean);
-        const meta = metaParts.join(" • ");
-        appendItem(sec, role, meta, esc(rf.note || ""), rf.bullets);
-      });
-      wrap.appendChild(sec);
-    }
-
-    return wrap;
-  };
-
-  /* 6) Patch boot so imports/reset also render these sections */
-  const __orig_boot = boot;
-  boot = function(){
-    __orig_boot();
-    renderLicenses();
-    renderCertifications();
-    renderAwards();
-    renderResearch();
-    renderOthers();
-    renderReferences();
-    wireOptionalButtons();
-  };
-
-  /* 7) First-time render/wire in the current session */
-  renderLicenses();
-  renderCertifications();
-  renderAwards();
-  renderResearch();
-  renderOthers();
-  renderReferences();
-  wireOptionalButtons();
-
-})();
-
-function update(){
-  autosave();
-  paginateIntoPages();
-  const panel = document.querySelector(".preview-panel");
-  if(panel) panel.scrollTop = panel.scrollHeight;
-}
+(()=>{const menu=document.getElementById("menu"),shade=document.getElementById("shade"),trigger=document.getElementById("menuOpen");function toggle(open){menu.hidden=shade.hidden=!open;trigger.setAttribute("aria-expanded",String(open));}trigger.onclick=()=>toggle(menu.hidden);shade.onclick=()=>toggle(false);document.addEventListener("keydown",e=>{if(e.key==="Escape")toggle(false);});menu.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>{document.body.dataset.view=b.dataset.view;menu.querySelectorAll("[data-view]").forEach(x=>x.removeAttribute("aria-current"));b.setAttribute("aria-current","page");toggle(false);window.scrollTo(0,0);window.dispatchEvent(new Event("resize"));});let prompt;window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();prompt=e;});document.getElementById("installApp").onclick=async()=>{if(prompt){await prompt.prompt();prompt=null;}else{const d=document.getElementById("appDialog");document.getElementById("dialogTitle").textContent="Install Vitae";document.getElementById("dialogText").textContent="On iPhone, open Safari, tap Share, then Add to Home Screen. On Android, use the browser menu to install.";document.getElementById("dialogCancel").onclick=document.getElementById("dialogOK").onclick=()=>d.close();d.showModal();}};if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});})();
