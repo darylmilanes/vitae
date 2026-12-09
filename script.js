@@ -98,9 +98,11 @@
   }
 
   // ------- Helpers for repeatable lists -------
+  function actionIcon(button,label,path){button.type="button";button.classList.add("compact-action");button.setAttribute("aria-label",label);button.title=label;button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg>';return button;}
+  function unifyActions(node){const actions=node.querySelector(":scope > .item-actions");if(!actions)return;const bullet=node.querySelector(":scope > .bullet-editor > .bullet-actions");if(bullet){for(const b of Array.from(bullet.children).reverse())actions.prepend(b);bullet.remove();}actions.classList.add("compact-toolbar");}
   function makeBulletInputs(arr, onChange){
     const wrap = document.createElement("div");
-    wrap.className = "items";
+    wrap.className = "items bullet-editor";
     (arr||[]).forEach((val, idx) => {
       const line = document.createElement("div");
       line.className = "row-1";
@@ -114,14 +116,14 @@
       wrap.appendChild(line);
     });
     const buttons = document.createElement("div");
-    buttons.className = "btns";
+    buttons.className = "btns bullet-actions";
     const add = document.createElement("button");
-    add.className = "quiet"; add.textContent = "+ Add Bullet";
+    add.className = "quiet"; actionIcon(add,"Add bullet","M12 5v14M5 12h14");
     add.addEventListener("click", () => onChange({ type:"add" }));
     buttons.appendChild(add);
     if(arr?.length){
       const del = document.createElement("button");
-      del.className = "danger"; del.textContent = "Remove last";
+      del.className = "danger"; actionIcon(del,"Remove last bullet","M5 12h14");
       del.addEventListener("click", () => onChange({ type:"remove-last" }));
       buttons.appendChild(del);
     }
@@ -206,12 +208,13 @@
         <button class="quiet">▼</button>
         <button class="danger">Delete</button>`;
       const [up, down, del] = actions.querySelectorAll("button");
+      actionIcon(up,"Move entry up","m6 14 6-6 6 6");actionIcon(down,"Move entry down","m6 10 6 6 6-6");actionIcon(del,"Delete entry","M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7M14 10v7");
       up.addEventListener("click", () => { move(state.experience, i, i-1); update(); renderExperience(); });
       down.addEventListener("click", () => { move(state.experience, i, i+1); update(); renderExperience(); });
       del.addEventListener("click", () => { state.experience.splice(i,1); update(); renderExperience(); });
       node.appendChild(actions);
 
-      host.appendChild(node);
+      unifyActions(node);host.appendChild(node);
     });
   }
 
@@ -270,12 +273,13 @@
         <button class="quiet">▼</button>
         <button class="danger">Delete</button>`;
       const [up, down, del] = actions.querySelectorAll("button");
+      actionIcon(up,"Move entry up","m6 14 6-6 6 6");actionIcon(down,"Move entry down","m6 10 6 6 6-6");actionIcon(del,"Delete entry","M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7M14 10v7");
       up.addEventListener("click", () => { move(state.education, i, i-1); update(); renderEducation(); });
       down.addEventListener("click", () => { move(state.education, i, i+1); update(); renderEducation(); });
       del.addEventListener("click", () => { state.education.splice(i,1); update(); renderEducation(); });
       node.appendChild(actions);
 
-      host.appendChild(node);
+      unifyActions(node);host.appendChild(node);
     });
   }
 
@@ -329,12 +333,13 @@
         <button class="quiet">▼</button>
         <button class="danger">Delete</button>`;
       const [up, down, del] = actions.querySelectorAll("button");
+      actionIcon(up,"Move entry up","m6 14 6-6 6 6");actionIcon(down,"Move entry down","m6 10 6 6 6-6");actionIcon(del,"Delete entry","M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7M14 10v7");
       up.addEventListener("click", () => { move(state.projects, i, i-1); update(); renderProjects(); });
       down.addEventListener("click", () => { move(state.projects, i, i+1); update(); renderProjects(); });
       del.addEventListener("click", () => { state.projects.splice(i,1); update(); renderProjects(); });
       node.appendChild(actions);
 
-      host.appendChild(node);
+      unifyActions(node);host.appendChild(node);
     });
   }
 
@@ -630,6 +635,7 @@ function update(){
       <button class="quiet">▼</button>
       <button class="danger">Delete</button>`;
     const [up, down, del] = actions.querySelectorAll("button");
+      actionIcon(up,"Move entry up","m6 14 6-6 6 6");actionIcon(down,"Move entry down","m6 10 6 6 6-6");actionIcon(del,"Delete entry","M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7M14 10v7");
     up.addEventListener("click",   () => { move(arr, idx, idx-1); update(); rerender(); });
     down.addEventListener("click", () => { move(arr, idx, idx+1); update(); rerender(); });
     del.addEventListener("click",  () => { arr.splice(idx,1); update(); rerender(); });
@@ -670,7 +676,7 @@ function update(){
       node.appendChild(bullets);
 
       node.appendChild(actionsBar(state.licenses, i, renderLicenses));
-      host.appendChild(node);
+      unifyActions(node);host.appendChild(node);
     });
   }
 
@@ -706,7 +712,7 @@ function update(){
       node.appendChild(bullets);
 
       node.appendChild(actionsBar(state.certifications, i, renderCertifications));
-      host.appendChild(node);
+      unifyActions(node);host.appendChild(node);
     });
   }
 
@@ -739,7 +745,7 @@ function update(){
       node.appendChild(bullets);
 
       node.appendChild(actionsBar(state.awards, i, renderAwards));
-      host.appendChild(node);
+      unifyActions(node);host.appendChild(node);
     });
   }
 
@@ -772,7 +778,7 @@ function update(){
       node.appendChild(bullets);
 
       node.appendChild(actionsBar(state.research, i, renderResearch));
-      host.appendChild(node);
+      unifyActions(node);host.appendChild(node);
     });
   }
 
@@ -816,7 +822,7 @@ function update(){
       node.appendChild(bullets);
 
       node.appendChild(actionsBar(state.others.items, i, renderOthers));
-      host.appendChild(node);
+      unifyActions(node);host.appendChild(node);
     });
   }
 
@@ -853,7 +859,7 @@ function update(){
       node.appendChild(bullets);
 
       node.appendChild(actionsBar(state.references, i, renderReferences));
-      host.appendChild(node);
+      unifyActions(node);host.appendChild(node);
     });
   }
 
@@ -1140,6 +1146,9 @@ function update(){
   $("#customSave").onclick=()=>{const title=$("#customTitle").value.trim();if(!title){$("#customTitle").focus();return;}state.customSections.push({title,hidden:false,items:[]});$("#customDialog").close();renderCustom();update();document.querySelector(".custom-section:last-child")?.scrollIntoView({block:"start"});};
   const previousBoot=boot;boot=function(){previousBoot();renderCustom();};renderCustom();
 
+  const sectionToggle=$("#toggleSections"),sectionTools=$(".editor-tools");
+  function setSectionsCollapsed(closed){sectionTools.classList.toggle("tools-collapsed",closed);sectionToggle.setAttribute("aria-expanded",String(!closed));actionIcon(sectionToggle,closed?"Expand resume sections":"Collapse resume sections",closed?"m6 9 6 6 6-6":"m6 15 6-6 6 6");}
+  let sectionsCollapsed=false;try{sectionsCollapsed=localStorage.getItem("vitae-sections-collapsed")==="1";}catch{}setSectionsCollapsed(sectionsCollapsed);sectionToggle.onclick=()=>{sectionsCollapsed=!sectionsCollapsed;setSectionsCollapsed(sectionsCollapsed);try{localStorage.setItem("vitae-sections-collapsed",sectionsCollapsed?"1":"0");}catch{}};
   $("#quickPrint").onclick=printResume;
   $("#backupAll").onclick=()=>{save();const data={format:"vitae-backup",version:1,profiles,master};const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download="vitae-backup-"+new Date().toISOString().slice(0,10)+".json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
   $("#restoreAll").onchange=async e=>{const file=e.target.files[0];e.target.value="";if(!file)return;try{const data=JSON.parse(await file.text());if(data.format!=="vitae-backup"||data.version!==1||!Array.isArray(data.profiles?.items)||!data.profiles.items.length)throw Error("Invalid backup");const ids=new Set();const items=data.profiles.items.map(p=>{if(typeof p.id!=="string"||!p.id||ids.has(p.id)||typeof p.name!=="string"||!p.name.trim())throw Error("Invalid profile");ids.add(p.id);return {id:p.id,name:p.name.slice(0,100),archived:p.archived===true,data:normalize(p.data)};});const active=items.find(p=>p.id===data.profiles.active&&!p.archived);if(!active)throw Error("Invalid active profile");const restoredMaster=normalize(data.master);ask("Restore entire backup?","This replaces all local resumes and career information. Export a backup first if needed.",()=>{clearTimeout(saveTimer);masterMode=false;profiles={active:active.id,items};master=restoredMaster;state=normalize(active.data);masterSave();persistProfiles();boot();activeLabel();toast("Backup restored");});}catch{toast("Invalid Vitae backup file.");}};

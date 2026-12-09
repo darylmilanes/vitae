@@ -1,4 +1,4 @@
-# Vitae v3.0
+# Vitae v3.1
 
 Local-only resume builder. Create, customize and print. No account, Firebase or paid API.
 
@@ -10,4 +10,6 @@ Actual iOS/Android standalone, desktop, offline cold launch, migration, backup r
 
 Custom sections are stored per resume and included in JSON backups; they print after standard sections. Long indivisible entries may require shortening or smaller font. Device print testing pending.
 
-Version 3.0 corrects the legacy radius override, adds explicit spacing to section actions and moves the seamless menu to the right.
+Version 3.1 corrects the legacy radius override, adds explicit spacing to section actions and moves the seamless menu to the right.
+
+Compact editor: inline website add, uniform SVG entry actions and collapsible section navigation.

@@ -9,7 +9,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <meta name="description" content="A minimal, ATS-friendly resume builder with local autosave. No sign-up, just export/import JSON and print to PDF." />
 
-<link rel="stylesheet" href="style.css?v=3.0" />
+<link rel="stylesheet" href="style.css?v=3.1" />
 </head>
 <body>
 
@@ -20,7 +20,7 @@
         <span class="dot" aria-hidden="true"></span>
         Vitae
       </div>
-      <div class="header-actions"><small>v3.0</small><button id="refreshApp" aria-label="Refresh app"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4v6h-6M20 10a8 8 0 1 0 .1 4"/></svg></button><button id="menuOpen" aria-label="Open menu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button></div>
+      <div class="header-actions"><small>v3.1</small><button id="refreshApp" aria-label="Refresh app"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4v6h-6M20 10a8 8 0 1 0 .1 4"/></svg></button><button id="menuOpen" aria-label="Open menu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button></div>
     </div>
     <div id="shade" hidden></div><aside id="menu" hidden role="dialog" aria-modal="true" aria-label="Navigation"><div class="menu-content"><h2>Vitae</h2><button id="checkerMenu">Resume checker</button><button id="templatesMenu">Templates</button><button id="careerOpen">Career profile</button><button id="profilesOpen">My resumes</button><button data-view="editor" aria-current="page">Resume editor</button><button data-view="preview">Preview</button><hr><div class="btns">
         <button id="backupAll">Back up all data</button><label class="quiet backup-label">Restore backup<input id="restoreAll" type="file" accept="application/json" hidden></label><button id="btnExport" class="quiet">Export current resume</button>
@@ -33,7 +33,7 @@
       </div><button id="helpOpen">Help &amp; local storage</button><button id="installApp">Install app</button></div></aside>
     <nav class="quick-nav" aria-label="Resume workflow"><button data-quick="editor" aria-current="page">Edit</button><button data-quick="preview">Preview</button><button id="quickPrint" class="primary">Print / PDF</button></nav><div class="grid">
       <!-- Editor -->
-      <div class="editor" id="editor"><div class="section editor-tools"><button id="activeResume" class="active-resume">My resume</button><button id="careerShortcut" hidden>Career profile</button><h2>Resume sections</h2><div id="sectionControls"></div><div class="section-tool-actions"><button id="sectionSettings" type="button">Arrange sections</button><button id="addCustom" type="button" aria-label="Add custom section" title="Add custom section">+ Section</button></div></div>
+      <div class="editor" id="editor"><div class="section editor-tools"><button id="activeResume" class="active-resume">My resume</button><button id="careerShortcut" hidden>Career profile</button><h2>Resume sections<button id="toggleSections" type="button" aria-label="Collapse resume sections" aria-expanded="true"></button></h2><div id="sectionControls"></div><div class="section-tool-actions"><button id="sectionSettings" type="button">Arrange sections</button><button id="addCustom" type="button" aria-label="Add custom section" title="Add custom section">+ Section</button></div></div>
 
         <!-- Contact -->
         <div class="section" id="sec-contact">
@@ -65,8 +65,7 @@
             </div>
             <div>
               <label for="link1">Website / LinkedIn</label>
-              <input type="url" id="link1" placeholder="https://…" />
-              <div id="extraLinks"></div><button id="addLink" type="button" aria-label="Add link" title="Add link"><svg class="add-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+              <div class="website-field"><input type="url" id="link1" placeholder="https://…" /><button id="addLink" type="button" aria-label="Add link" title="Add link"><svg class="add-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div><div id="extraLinks"></div>
             </div>
           </div>
         </div>
@@ -193,6 +192,6 @@
   </div>
 
 <dialog id="customDialog"><h2>New custom section</h2><label for="customTitle">Section name</label><input id="customTitle" maxlength="80" placeholder="e.g. Volunteer Work"><div class="btns"><button id="customCancel">Cancel</button><button id="customSave" class="primary">Add section</button></div></dialog><dialog id="welcomeDialog"><h2>Welcome to Vitae</h2><p>Create, customize and print professional resumes. Free, no ads and no account required.</p><p>Your information stays in this browser. Clearing website data or uninstalling may remove it. Keep a JSON backup of important resumes.</p><label class="checkline"><input type="checkbox" id="welcomeNever"> Do not show again</label><button id="welcomeDone" class="primary">Get started</button></dialog><dialog id="careerDialog"><h2>Career profile</h2><p id="careerStatus"></p><div class="btns"><button id="careerEdit">Edit master profile</button><button id="careerCapture">Add current resume to master</button></div><h3>Copy to current resume</h3><p>Select the information you want to include. Existing entries are retained unless you choose replacement.</p><div id="careerEntries"></div><label class="checkline"><input type="checkbox" id="careerReplace"> Replace selected sections instead of merging</label><div class="btns"><button id="careerDone">Close</button><button id="careerApply" class="primary">Copy selected</button></div></dialog><dialog id="profilesDialog"><h2>My resumes</h2><div id="profilesList"></div><button id="newProfile" class="primary">+ New resume</button><button id="profilesDone">Done</button></dialog><dialog id="profileNameDialog"><h2 id="profileNameTitle">Resume name</h2><label for="profileName">Name</label><input id="profileName" maxlength="100"><p id="profileNameError" role="status"></p><div class="btns"><button id="profileNameCancel">Cancel</button><button id="profileNameSave" class="primary">Save</button></div></dialog><dialog id="checkerDialog"><h2>Resume checker</h2><p>Local, rule-based guidance. Not an employer ATS score.</p><label for="jobDescription">Job description (optional)</label><textarea id="jobDescription" rows="4" placeholder="Paste the job description here"></textarea><button id="runChecker" class="primary">Analyze resume</button><div id="checkerResults" aria-live="polite"></div><button id="checkerDone">Done</button></dialog><dialog id="templatesDialog"><h2>Resume templates</h2><p>Choose a design. Your resume content stays unchanged.</p><div id="templateList"></div><button id="templatesDone" class="primary">Done</button></dialog><dialog id="pdfDialog"><h2>Document layout</h2><label for="paperSize">Paper size</label><select id="paperSize"><option value="A4">A4</option><option value="Letter">US Letter</option></select><label for="paperMargin">Margins</label><select id="paperMargin"><option value="0.5">Narrow · 0.5 in</option><option value="0.7">Standard · 0.7 in</option><option value="1">Wide · 1 in</option></select><label for="paperFont">Body font size</label><select id="paperFont"><option value="10">10 pt</option><option value="11">11 pt</option><option value="12">12 pt</option></select><label class="checkline"><input type="checkbox" id="paperNumbers"> Page numbers</label><button id="pdfDone" class="primary">Done</button></dialog><dialog id="sectionDialog"><h2>Arrange sections</h2><p>Hide sections from the resume without deleting their contents.</p><div id="arrangeList"></div><button id="closeArrange" class="primary">Done</button></dialog><dialog id="appDialog"><h2 id="dialogTitle"></h2><p id="dialogText"></p><div class="btns"><button id="dialogCancel">Cancel</button><button id="dialogOK" class="primary">OK</button></div></dialog><div id="storageWarning" role="alert" hidden>Local save failed. Export a backup before closing Vitae.</div><div id="toast" role="status" aria-live="polite"></div>
-<script src="script.js?v=3.0"></script>
+<script src="script.js?v=3.1"></script>
 </body>
 </html>
