@@ -33,6 +33,10 @@
   const PROFILE_KEY="vitae-profiles-v1";
   function readProfiles(){try{const p=JSON.parse(localStorage.getItem(PROFILE_KEY));if(p&&Array.isArray(p.items)&&p.items.some(x=>x.id===p.active&&!x.archived))return p;}catch{}return {active:"original",items:[{id:"original",name:"My resume",archived:false,data:load()||emptyState}]};}
   let profiles=readProfiles();
+  const MASTER_ID="vitae-master";
+  let masterMode=false;
+  function readMaster(){try{return normalize(JSON.parse(localStorage.getItem("vitae-career-v1"))||emptyState);}catch{return normalize(emptyState);}}
+  let master=readMaster();
   let state=normalize(profiles.items.find(x=>x.id===profiles.active).data);
   function persistProfiles(){try{localStorage.setItem(PROFILE_KEY,JSON.stringify(profiles));return true;}catch(e){toast("Storage unavailable or full. Export a backup.");return false;}}
 
@@ -42,7 +46,7 @@
   const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 
   function save(){
-    const p=profiles.items.find(x=>x.id===profiles.active);if(p){p.data=state;p.updated=Date.now();persistProfiles();}
+    if(masterMode){master=state;try{localStorage.setItem("vitae-career-v1",JSON.stringify(master));}catch{toast("Could not save career profile.");}return;}const p=profiles.items.find(x=>x.id===profiles.active);if(p){p.data=state;p.updated=Date.now();persistProfiles();}
   }
   let saveTimer;
   function autosave(){ clearTimeout(saveTimer); saveTimer = setTimeout(save, 500); }
@@ -526,7 +530,7 @@ function update(){
     const blob = new Blob([JSON.stringify(state, null, 2)], {type: "application/json"});
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = (profiles.items.find(x=>x.id===profiles.active)?.name||"resume").replace(/[^a-z0-9_-]+/gi,"-")+".json";
+    a.download = masterMode?"career-profile.json":(profiles.items.find(x=>x.id===profiles.active)?.name||"resume").replace(/[^a-z0-9_-]+/gi,"-")+".json";
     a.click();
     URL.revokeObjectURL(a.href);
   });
@@ -1054,18 +1058,32 @@ function update(){
   $("#pdfSettings").onclick=()=>{const l=state.layout;$("#paperSize").value=l.size;$("#paperMargin").value=l.margin;$("#paperFont").value=l.font;$("#paperNumbers").checked=l.numbers;$("#pdfDialog").showModal();};
   $("#pdfDone").onclick=()=>{state.layout={size:$("#paperSize").value,margin:Number($("#paperMargin").value),font:Number($("#paperFont").value),numbers:$("#paperNumbers").checked};$("#pdfDialog").close();update();save();};
 
-  function activeLabel(){const p=profiles.items.find(x=>x.id===profiles.active);$("#activeResume").textContent=p?.name||"My resume";}
-  function switchProfile(id){const p=profiles.items.find(x=>x.id===id&&!x.archived);if(!p)return;clearTimeout(saveTimer);save();profiles.active=id;state=normalize(p.data);persistProfiles();boot();activeLabel();renderProfiles();}
+  function activeLabel(){if(masterMode){$("#activeResume").textContent="Career profile · Return to resume";return;}const p=profiles.items.find(x=>x.id===profiles.active);$("#activeResume").textContent=p?.name||"My resume";}
+  function switchProfile(id){const p=profiles.items.find(x=>x.id===id&&!x.archived);if(!p)return;clearTimeout(saveTimer);save();masterMode=false;profiles.active=id;state=normalize(p.data);persistProfiles();boot();activeLabel();renderProfiles();}
   function nameProfile(title,initial,action){const d=$("#profileNameDialog"),input=$("#profileName");$("#profileNameTitle").textContent=title;input.value=initial;$("#profileNameError").textContent="";$("#profileNameCancel").onclick=()=>d.close();$("#profileNameSave").onclick=()=>{const name=input.value.trim();if(!name){$("#profileNameError").textContent="Enter a resume name.";return;}d.close();action(name);};d.showModal();input.focus();}
   function addProfile(name,data){save();const id=globalThis.crypto?.randomUUID?.()||Date.now()+"-"+Math.random().toString(36).slice(2);profiles.items.push({id,name,archived:false,data:normalize(data),updated:Date.now()});switchProfile(id);}
   function renderProfiles(){const host=$("#profilesList");host.replaceChildren();for(const p of [...profiles.items].sort((a,b)=>Number(a.archived)-Number(b.archived))){const row=document.createElement("div");row.className="profile-row";const title=document.createElement("strong");title.textContent=p.name;const status=document.createElement("small");status.textContent=p.archived?"Archived":p.id===profiles.active?"Current resume":"Saved resume";row.append(title,status);const actions=document.createElement("div");actions.className="profile-actions";function button(label,fn,disabled=false){const b=document.createElement("button");b.textContent=label;b.disabled=disabled;b.onclick=fn;actions.append(b);}
   if(p.archived){button("Restore",()=>{p.archived=false;persistProfiles();renderProfiles();});}else{button("Open",()=>{switchProfile(p.id);$("#profilesDialog").close();},p.id===profiles.active);button("Rename",()=>nameProfile("Rename resume",p.name,name=>{p.name=name;persistProfiles();activeLabel();renderProfiles();}));button("Duplicate",()=>nameProfile("Duplicate resume",p.name+" copy",name=>{save();addProfile(name,p.data);}));button("Archive",()=>{if(profiles.items.filter(x=>!x.archived).length<2){toast("Keep at least one active resume.");return;}ask("Archive resume?","You can restore it later.",()=>{if(p.id===profiles.active){const next=profiles.items.find(x=>!x.archived&&x.id!==p.id);switchProfile(next.id);}p.archived=true;persistProfiles();renderProfiles();});});}row.append(actions);host.append(row);}}
-  function openProfiles(){save();renderProfiles();$("#profilesDialog").showModal();}
+  function openProfiles(){if(masterMode)switchProfile(profiles.active);save();renderProfiles();$("#profilesDialog").showModal();}
 
   $("#profilesOpen").onclick=()=>{document.getElementById("menu").hidden=true;document.getElementById("shade").hidden=true;document.getElementById("menuOpen").setAttribute("aria-expanded","false");openProfiles();};
-  $("#activeResume").onclick=openProfiles;
+  $("#activeResume").onclick=()=>{if(masterMode){switchProfile(profiles.active);toast("Returned to resume");}else openProfiles();};
   $("#profilesDone").onclick=()=>$("#profilesDialog").close();
   $("#newProfile").onclick=()=>nameProfile("New resume","",name=>addProfile(name,emptyState));
+
+  function masterSave(){try{localStorage.setItem("vitae-career-v1",JSON.stringify(master));}catch{toast("Could not save career profile.");}}
+  function mergeEntries(a,b){const result=JSON.parse(JSON.stringify(a||[]));const seen=new Set(result.map(x=>JSON.stringify(x)));for(const x of b||[]){const key=JSON.stringify(x);if(!seen.has(key)){result.push(JSON.parse(key));seen.add(key);}}return result;}
+  function mergeContact(a,b){const out={...a};for(const k of ["fullName","title","email","phone","location"])if(b[k])out[k]=b[k];out.links=mergeEntries(a.links,b.links);return out;}
+  function captureCareer(){save();master.contact=mergeContact(master.contact,state.contact);if(state.summary)master.summary=state.summary;for(const k of sectionKeys){if(k==="summary")continue;if(k==="others"){master.others.items=mergeEntries(master.others.items,state.others.items);if(state.others.sectionTitle!=="Others")master.others.sectionTitle=state.others.sectionTitle;}else master[k]=mergeEntries(master[k],state[k]);}masterSave();renderCareer();toast("Career profile updated");}
+  function renderCareer(){const host=$("#careerEntries");host.replaceChildren();$("#careerStatus").textContent=masterMode?"You are editing the master career profile.":"Master information is separate from your saved resumes.";$("#careerEdit").disabled=masterMode;$("#careerCapture").disabled=masterMode;$("#careerApply").disabled=masterMode;$("#careerReplace").checked=false;
+  for(const k of ["contact",...sectionKeys]){let entries=k==="contact"?[master.contact]:k==="summary"?(master.summary?[master.summary]:[]):k==="others"?master.others.items:master[k];if(k==="contact"&&!Object.values(master.contact).some(v=>typeof v==="string"&&v.trim())&&!master.contact.links.some(x=>x.url))continue;if(!entries?.length)continue;const group=document.createElement("div");group.className="career-group";const title=document.createElement("strong");title.textContent=k==="contact"?"Contact":sectionNames[k];group.append(title);entries.forEach((entry,i)=>{const label=document.createElement("label"),check=document.createElement("input");check.type="checkbox";check.dataset.section=k;check.dataset.index=i;const desc=typeof entry==="string"?entry:[entry.role,entry.company,entry.degree,entry.school,entry.name,entry.title,entry.heading,entry.issuer,entry.fullName].filter(Boolean).join(" · ")||"Untitled entry";label.append(check,document.createTextNode(desc));group.append(label);});host.append(group);}if(!host.children.length)host.textContent="No career information yet. Edit the master profile or add your current resume.";
+  }
+  function openCareer(){save();renderCareer();$("#careerDialog").showModal();}
+  function editCareer(){save();masterMode=true;state=normalize(master);$("#careerDialog").close();boot();activeLabel();document.body.dataset.view="editor";window.scrollTo(0,0);}
+  function applyCareer(){if(masterMode)return;const selected={};for(const check of $("#careerEntries").querySelectorAll("input:checked")){(selected[check.dataset.section]||=[]).push(Number(check.dataset.index));}if(!Object.keys(selected).length){toast("Select at least one entry.");return;}const replace=$("#careerReplace").checked;const apply=()=>{for(const [k,indices] of Object.entries(selected)){if(k==="contact"){state.contact=replace?JSON.parse(JSON.stringify(master.contact)):mergeContact(state.contact,master.contact);}else if(k==="summary"){state.summary=master.summary;}else if(k==="others"){const items=indices.map(i=>master.others.items[i]);state.others.items=replace?JSON.parse(JSON.stringify(items)):mergeEntries(state.others.items,items);if(replace||state.others.sectionTitle==="Others")state.others.sectionTitle=master.others.sectionTitle;}else{const items=indices.map(i=>master[k][i]);state[k]=replace?JSON.parse(JSON.stringify(items)):mergeEntries(state[k],items);}}save();boot();$("#careerDialog").close();toast("Selected career information copied");};if(replace)ask("Replace selected sections?","Existing entries in selected sections will be replaced.",apply);else apply();}
+  $("#careerOpen").onclick=()=>{$("#menu").hidden=true;$("#shade").hidden=true;$("#menuOpen").setAttribute("aria-expanded","false");openCareer();};
+  $("#careerShortcut").onclick=openCareer;$("#careerDone").onclick=()=>$("#careerDialog").close();$("#careerEdit").onclick=editCareer;$("#careerCapture").onclick=()=>ask("Update career profile?","Merge current resume entries into the master profile. Contact fields and summary may be updated.",captureCareer);$("#careerApply").onclick=applyCareer;
+
   activeLabel();save();
   window.addEventListener("pagehide",save);
   document.addEventListener("visibilitychange",()=>{if(document.hidden)save();});
