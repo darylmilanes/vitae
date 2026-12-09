@@ -23,7 +23,7 @@
  const out={version:1,contact:{fullName:str(contact.fullName),title:str(contact.title),email:str(contact.email),phone:str(contact.phone),location:str(contact.location),links:list(contact.links)},summary:str(data.summary),skills:Array.isArray(data.skills)?data.skills.filter(x=>typeof x==="string"):[],others:{sectionTitle:str(others.sectionTitle)||"Others",items:list(others.items)}};
  for(const k of ["experience","education","projects","licenses","certifications","awards","research","references"]) out[k]=list(data[k]);
  out.sectionOrder=[...new Set([...(Array.isArray(data.sectionOrder)?data.sectionOrder.filter(k=>sectionKeys.includes(k)):[]),...sectionKeys])]; out.hiddenSections=Array.isArray(data.hiddenSections)?data.hiddenSections.filter(k=>sectionKeys.includes(k)):[];
- const layout=obj(data.layout);out.layout={size:layout.size==="Letter"?"Letter":"A4",margin:[0.5,0.7,1].includes(Number(layout.margin))?Number(layout.margin):0.7,font:[10,11,12].includes(Number(layout.font))?Number(layout.font):11,numbers:layout.numbers===true};
+ const layout=obj(data.layout);out.layout={size:layout.size==="Letter"?"Letter":"A4",margin:[0.5,0.7,1].includes(Number(layout.margin))?Number(layout.margin):0.7,font:[10,11,12].includes(Number(layout.font))?Number(layout.font):11,numbers:layout.numbers===true,template:["classic","modern","executive","academic"].includes(layout.template)?layout.template:"classic"};
  return out;
  }
  function safeUrl(v){try{const u=new URL(v);return ["http:","https:"].includes(u.protocol)?escapeHtml(u.href):"#";}catch{return "#";}}
@@ -424,6 +424,7 @@
   // ------- Pagination helpers -------
   function applyLayout(){
     const l=state.layout,root=document.documentElement;
+    root.dataset.template=l.template||"classic";
     root.style.setProperty("--page-w",l.size==="A4"?"210mm":"8.5in");
     root.style.setProperty("--page-h",l.size==="A4"?"297mm":"11in");
     root.style.setProperty("--paper-margin",l.margin+"in");
@@ -1056,7 +1057,7 @@ function update(){
   $("#addLink").onclick=()=>{if(!state.contact.links.length)state.contact.links.push({label:"",url:$("#link1").value});state.contact.links.push({label:"",url:""});renderLinks();update();};
   $("#previewPrint").onclick=printResume;
   $("#pdfSettings").onclick=()=>{const l=state.layout;$("#paperSize").value=l.size;$("#paperMargin").value=l.margin;$("#paperFont").value=l.font;$("#paperNumbers").checked=l.numbers;$("#pdfDialog").showModal();};
-  $("#pdfDone").onclick=()=>{state.layout={size:$("#paperSize").value,margin:Number($("#paperMargin").value),font:Number($("#paperFont").value),numbers:$("#paperNumbers").checked};$("#pdfDialog").close();update();save();};
+  $("#pdfDone").onclick=()=>{state.layout={...state.layout,size:$("#paperSize").value,margin:Number($("#paperMargin").value),font:Number($("#paperFont").value),numbers:$("#paperNumbers").checked};$("#pdfDialog").close();update();save();};
 
   function activeLabel(){if(masterMode){$("#activeResume").textContent="Career profile · Return to resume";return;}const p=profiles.items.find(x=>x.id===profiles.active);$("#activeResume").textContent=p?.name||"My resume";}
   function switchProfile(id){const p=profiles.items.find(x=>x.id===id&&!x.archived);if(!p)return;clearTimeout(saveTimer);save();masterMode=false;profiles.active=id;state=normalize(p.data);persistProfiles();boot();activeLabel();renderProfiles();}
@@ -1085,6 +1086,14 @@ function update(){
   $("#careerShortcut").onclick=openCareer;$("#careerDone").onclick=()=>$("#careerDialog").close();$("#careerEdit").onclick=editCareer;$("#careerCapture").onclick=()=>ask("Update career profile?","Merge current resume entries into the master profile. Contact fields and summary may be updated.",captureCareer);$("#careerApply").onclick=applyCareer;
 
   activeLabel();save();
+
+  const templateOptions=[["classic","Classic ATS","Plain, single-column layout with restrained headings."],["modern","Modern Professional","Clean sans-serif typography and muted teal headings."],["executive","Executive","Serif name, strong hierarchy and understated rules."],["academic","Academic CV","Traditional serif typography for detailed academic records."]];
+  function renderTemplates(){const host=$("#templateList");host.replaceChildren();for(const [key,name,description] of templateOptions){const b=document.createElement("button");b.className="template-choice";b.setAttribute("aria-pressed",String(state.layout.template===key));const sample=document.createElement("div");sample.className="template-sample sample-"+key;sample.setAttribute("aria-hidden","true");const n=document.createElement("strong");n.textContent="Your Name";const t=document.createElement("small");t.textContent="Professional title";sample.append(n,t);for(const heading of ["EXPERIENCE","EDUCATION"]){const title=document.createElement("span");title.textContent=heading;sample.append(title);for(let i=0;i<2;i++){const line=document.createElement("i");sample.append(line);}}const info=document.createElement("div");const label=document.createElement("strong");label.textContent=name;const desc=document.createElement("small");desc.textContent=description;info.append(label,desc);b.append(sample,info);b.onclick=()=>{state.layout.template=key;update();save();renderTemplates();};host.append(b);}}
+  function openTemplates(){renderTemplates();$("#templatesDialog").showModal();}
+  $("#templatesOpen").onclick=openTemplates;
+  $("#templatesMenu").onclick=()=>{$("#menu").hidden=true;$("#shade").hidden=true;$("#menuOpen").setAttribute("aria-expanded","false");openTemplates();};
+  $("#templatesDone").onclick=()=>$("#templatesDialog").close();
+
   window.addEventListener("pagehide",save);
   document.addEventListener("visibilitychange",()=>{if(document.hidden)save();});
   document.getElementById("refreshApp").onclick=()=>{save();location.reload();};
